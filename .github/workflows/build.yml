@@ -1,100 +1,34 @@
 name: Build
-on: [push, pull_request, merge_group]
+
+on: [ push, pull_request, merge_group, workflow_dispatch ]
+
+permissions:
+  contents: read
+
 jobs:
   build:
-    strategy:
-      matrix:
-        java: [21-ubuntu]
-    runs-on: ubuntu-22.04
-    container:
-      image: mcr.microsoft.com/openjdk/jdk:${{ matrix.java }}
-      options: --user root
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
-      - run: apt update && apt install git -y && git --version
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: gradle/actions/wrapper-validation@v5
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+      - uses: actions/setup-java@v5
         with:
-          gradle-home-cache-cleanup: true
-      - name: Setup env properties
-        shell: bash
-        run: |
-          mkdir -p ~/.gradle/
-          echo "GRADLE_USER_HOME=${HOME}/.gradle" >> $GITHUB_ENV
-      - name: Create placeholder assets dir
-        run: mkdir -p ${{ env.GRADLE_USER_HOME }}/caches/fabric-loom/assets
-      - run: ./gradlew build publishToMavenLocal --stacktrace
-      - uses: Juuxel/publish-checkstyle-report@v1
-        if: ${{ failure() }}
-        with:
-          reports: |
-            **/build/reports/checkstyle/*.xml
+          distribution: 'microsoft'
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and stage local Maven artifacts
+        run: ./gradlew clean build publishToMavenLocal --stacktrace -Dmaven.repo.local="$RUNNER_TEMP/maven"
       - uses: actions/upload-artifact@v4
         with:
-          name: Artifacts ${{ matrix.java }}
+          name: Forgified Fabric API
           path: |
-            build/libs/
-            ./*/build/libs/
-            build/publishMods/
+            build/libs/forgified-fabric-api-*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Maven Local ${{ matrix.java }}
-          path: /root/.m2/repository/net/fabricmc/
-
-#  client_test:
-#    runs-on: ubuntu-22.04
-#    steps:
-#      - uses: actions/checkout@v4
-#        with:
-#          fetch-depth: 0
-#      - uses: actions/setup-java@v4
-#        with:
-#          distribution: 'microsoft'
-#          java-version: '21'
-#      - name: Run Auto test Client
-#        uses: modmuss50/xvfb-action@v1
-#        with:
-#          run: ./gradlew runProductionAutoTestClient --stacktrace --warning-mode=fail
-#      - uses: actions/upload-artifact@v4
-#        if: always()
-#        with:
-#          name: Test Screenshots
-#          path: run/screenshots
-
-#  server_test:
-#    runs-on: ubuntu-22.04
-#    steps:
-#      - uses: actions/checkout@v4
-#        with:
-#          fetch-depth: 0
-#      - uses: actions/setup-java@v4
-#        with:
-#          distribution: 'microsoft'
-#          java-version: '21'
-#      - run: mkdir run && echo "eula=true" >> run/eula.txt
-#      - run: ./gradlew runProductionAutoTestServer --stacktrace --warning-mode=fail
-
-#  check_resources:
-#    runs-on: ubuntu-22.04
-#    steps:
-#      - uses: actions/checkout@v4
-#        with:
-#          fetch-depth: 0
-#      - uses: actions/setup-java@v4
-#        with:
-#          distribution: 'microsoft'
-#          java-version: '21'
-#      - name: Setup env properties
-#        env:
-#          GRADLE_PROPERTIES: ${{ vars.GRADLE_PROPERTIES }}
-#        shell: bash
-#        run: |
-#          mkdir -p ~/.gradle/
-#          echo "GRADLE_USER_HOME=${HOME}/.gradle" >> $GITHUB_ENV
-#      - name: Create placeholder assets dir
-#        run: mkdir -p ${{ env.GRADLE_USER_HOME }}/caches/fabric-loom/assets
-#      - run: ./gradlew generateResources --stacktrace --warning-mode=fail
-#      - run: if [ -n "$(git status --porcelain)" ]; then exit 1; fi
+          name: Maven Local
+          path: ${{ runner.temp }}/maven
+          if-no-files-found: error

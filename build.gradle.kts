@@ -1,4 +1,3 @@
-import me.modmuss50.mpp.ReleaseType
 import net.fabricmc.loom.build.nesting.NestableJarGenerationTask
 import net.fabricmc.loom.build.nesting.JarNester
 import net.fabricmc.loom.util.Constants
@@ -9,7 +8,6 @@ plugins {
     java
     `maven-publish`
     id("dev.architectury.loom") // Version declared in buildSrc
-    id("me.modmuss50.mod-publish-plugin") version "2.1.1"
 }
 
 val implementationVersion: String by project
@@ -17,8 +15,7 @@ val versionMc: String by project
 val versionForge: String by project
 val versionForgifiedFabricLoader: String by project
 
-val curseForgeId: String by project
-val modrinthId: String by project
+val forkRevision: String by project
 
 val META_PROJECTS: List<String> = listOf(
     "deprecated",
@@ -49,28 +46,11 @@ val upstreamVersion = version
 
 ext["upstreamVersion"] = upstreamVersion
 
-version = "$upstreamVersion+$implementationVersion+$versionMc${(if (System.getenv("GITHUB_RUN_NUMBER") == null) "+local" else "")}"
+version = "$upstreamVersion+$implementationVersion-$forkRevision+$versionMc"
 println("Version: $version")
 
 allprojects {
     apply(plugin = "maven-publish")
-
-    publishing {
-        repositories {
-            val env = System.getenv()
-            if (env["MAVEN_URL"] != null) {
-                repositories.maven {
-                    url = uri(env["MAVEN_URL"] as String)
-                    if (env["MAVEN_USERNAME"] != null) {
-                        credentials {
-                            username = env["MAVEN_USERNAME"]
-                            password = env["MAVEN_PASSWORD"]
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     group = "org.sinytra.forgified-fabric-api"
 
@@ -88,7 +68,6 @@ allprojects {
 
     repositories {
         mavenCentral()
-        mavenLocal()
         maven {
             name = "FabricMC"
             url = uri("https://maven.fabricmc.net")
@@ -219,33 +198,6 @@ loom.runs {
     }
 }
 
-publishMods {
-    file.set(tasks.jar.flatMap { it.archiveFile })
-    changelog.set(providers.environmentVariable("CHANGELOG").orElse("# ${project.version}"))
-    type.set(providers.environmentVariable("PUBLISH_RELEASE_TYPE").orElse("alpha").map(ReleaseType::of))
-    modLoaders.add("neoforge")
-    dryRun.set(!providers.environmentVariable("CI").isPresent)
-    displayName.set("[$versionMc] Forgified Fabric API ${project.version}")
-
-    github {
-        accessToken.set(providers.environmentVariable("GITHUB_TOKEN"))
-        repository.set(providers.environmentVariable("GITHUB_REPOSITORY").orElse(""))
-        commitish.set(providers.environmentVariable("GITHUB_SHA").orElse(""))
-    }
-    curseforge {
-        accessToken.set(providers.environmentVariable("CURSEFORGE_TOKEN"))
-        projectId.set(curseForgeId)
-        minecraftVersions.add(versionMc)
-        client.set(true)
-        server.set(true)
-    }
-    modrinth {
-        accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
-        projectId.set(modrinthId)
-        minecraftVersions.add(versionMc)
-    }
-}
-
 dependencies {
 	afterEvaluate {
 		subprojects.forEach { proj ->
@@ -266,16 +218,11 @@ fun getSubprojectVersion(project: Project): String {
     val version = properties["${project.name}-version"] as? String
         ?: throw NullPointerException("Could not find version for " + project.name)
 
-    if (git == null) {
-        return "$version+nogit"
-    }
-
-    val latestCommits = git.log().addPath(project.name).setMaxCount(1).call().toList()
-    if (latestCommits.isEmpty()) {
-        return "$version+uncommited"
-    }
-
-    return version + "+" + latestCommits[0].id.name.substring(0, 8) + DigestUtils.sha256Hex(versionMc).substring(0, 2)
+    // Generated metadata differs from upstream even when the module source has not changed.
+    val path = project.projectDir.relativeTo(rootDir).invariantSeparatorsPath
+    val commit = git?.log()?.addPath(path)?.setMaxCount(1)?.call()?.firstOrNull()
+    val revision = commit?.name?.take(8) ?: "local"
+    return "$version+$revision${DigestUtils.sha256Hex(versionMc).take(2)}-$forkRevision"
 }
 
 fun moduleDependencies(project: Project, depNames: List<String>) {
