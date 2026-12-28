@@ -1,7 +1,7 @@
 modLoader = "lowcodefml"
 loaderVersion = "[1,)"
 license = "Apache-2.0"
-issueTrackerURL = "https://github.com/Sinytra/ForgifiedFabricAPI/issues"
+issueTrackerURL = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/1.21.1#troubleshooting"
 
 [[mods]]
 modId = "fabric_api"
@@ -11,7 +11,7 @@ logoFile = "assets/fabric/icon.png"
 authors = "Sinytra, FabricMC"
 description = "Core API module providing key hooks and intercompatibility features."
 provides = ["fabric", "fabric-api"]
-displayURL = "https://github.com/Sinytra/ForgifiedFabricAPI"
+displayURL = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/1.21.1"
 
 [[dependencies.fabric_api]]
 modId = "neoforge"
@@ -23,7 +23,7 @@ side = "BOTH"
 [[dependencies.fabric_api]]
 modId = "minecraft"
 type = "required"
-versionRange = "[1.21.1,1.22)"
+versionRange = "[1.21.1]"
 ordering = "NONE"
 side = "BOTH"
 
@@ -34,7 +34,7 @@ displayName = "Forgified Fabric API (dummy)"
 logoFile = "assets/fabric/icon.png"
 authors = "Sinytra, FabricMC"
 description = "Dependency target for other mods"
-displayURL = "https://github.com/Sinytra/ForgifiedFabricAPI"
+displayURL = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/1.21.1"
 
 [[dependencies.forgified_fabric_api]]
 modId = "neoforge"
@@ -46,6 +46,6 @@ side = "BOTH"
 [[dependencies.forgified_fabric_api]]
 modId = "minecraft"
 type = "required"
-versionRange = "[1.21.1,1.22)"
+versionRange = "[1.21.1]"
 ordering = "NONE"
 side = "BOTH"

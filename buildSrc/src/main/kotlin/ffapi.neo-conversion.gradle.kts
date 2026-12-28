@@ -139,7 +139,7 @@ abstract class GenerateForgeModMetadata : DefaultTask() {
 
             val originalModid = json.get("id").asString
             val normalModid = normalizeModid(originalModid)
-            val nextMajor = (minecraftVersionString.get().split('.')[1].toInt()) + 1
+            val projectUrl = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/${minecraftVersionString.get()}"
             val excludedDeps = listOf("fabricloader", "java", "minecraft")
             val modDependencies =
                 (json.getAsJsonObject("depends")?.entrySet() ?: emptySet()).filter { !excludedDeps.contains(it.key) }.map {
@@ -163,7 +163,7 @@ abstract class GenerateForgeModMetadata : DefaultTask() {
                 ModDependency(
                     "minecraft",
                     "required",
-                    "[${minecraftVersionString.get()},1.$nextMajor)",
+                    "[${minecraftVersionString.get()}]",
                     "NONE",
                     "BOTH"
                 )
@@ -188,7 +188,7 @@ abstract class GenerateForgeModMetadata : DefaultTask() {
                     authors = (listOf("Sinytra") + (json.getAsJsonArray("authors")?.map { it.asString } ?: emptyList())).joinToString(separator = ", "),
                     description = json.get("description")?.asString,
                     provides = providedMods,
-                    displayURL = "https://github.com/Sinytra/ForgifiedFabricAPI"
+                    displayURL = projectUrl
                 )
             )
             val mixins = json.getAsJsonArray("mixins")?.map { 
@@ -211,7 +211,7 @@ abstract class GenerateForgeModMetadata : DefaultTask() {
                 loaderVersion = "[${loaderVersionString.get()},)",
                 license = json.get("license")?.asString ?: "All Rights Reserved",
                 displayTest,
-                issueTrackerURL = "https://github.com/Sinytra/ForgifiedFabricAPI/issues",
+                issueTrackerURL = "$projectUrl#troubleshooting",
 
                 mods,
                 dependencies = mapOf(normalModid to allDependencies),
