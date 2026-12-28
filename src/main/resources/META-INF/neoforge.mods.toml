@@ -16,7 +16,7 @@ displayURL = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/1.
 [[dependencies.fabric_api]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.1.169,)"
+versionRange = "[21.1.262,)"
 ordering = "NONE"
 side = "BOTH"
 
@@ -39,7 +39,7 @@ displayURL = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/1.
 [[dependencies.forgified_fabric_api]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.1.169,)"
+versionRange = "[21.1.262,)"
 ordering = "NONE"
 side = "BOTH"
 

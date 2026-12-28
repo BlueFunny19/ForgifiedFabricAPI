@@ -62,6 +62,10 @@ abstract class GenerateForgeModMetadata : DefaultTask() {
     @get:InputFiles
     val sourceRoots: ConfigurableFileCollection = project.objects.fileCollection()
 
+    @get:Input
+    val containsCode: Boolean
+        get() = sourceRoots.any { it.resolveSibling("java").isDirectory }
+
     @get:OutputDirectory
     val outputDir: DirectoryProperty = project.objects.directoryProperty()
 
@@ -122,7 +126,6 @@ abstract class GenerateForgeModMetadata : DefaultTask() {
     fun run() {
         val output = outputDir.get().asFile.toPath()
         project.delete(output)
-        val containsCode = sourceRoots.any { File(it.parentFile, "java").exists() }
         for (sourceRoot in sourceRoots) {
             if (!sourceRoot.isDirectory()) {
                 continue
