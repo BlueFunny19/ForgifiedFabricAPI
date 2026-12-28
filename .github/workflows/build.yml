@@ -20,6 +20,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build and stage local Maven artifacts
         run: ./gradlew clean build publishToMavenLocal --stacktrace -Dmaven.repo.local="$RUNNER_TEMP/maven"
+      - name: Resolve the published catalog, BOM and API in an independent build
+        run: |
+          version=$(basename "$RUNNER_TEMP"/maven/org/sinytra/forgified-fabric-api/fabric-api-catalog/*/)
+          ./gradlew -p src/test/consumer check --stacktrace -PapiVersion="$version" -Dmaven.repo.local="$RUNNER_TEMP/maven"
       - uses: actions/upload-artifact@v4
         with:
           name: Forgified Fabric API
