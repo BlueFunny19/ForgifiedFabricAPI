@@ -1,0 +1,10 @@
+{
+  "fml.modloading.failedtoloadforge": {
+    "text": "Loader notice",
+    "color": "gold"
+  },
+  "text.fabric-resource-loader-v1-testmod.server.lang.live_fml_intermediate": {
+    "translate": "fml.modloading.failedtoloadforge",
+    "fallback": "Unresolved FML translation"
+  }
+}

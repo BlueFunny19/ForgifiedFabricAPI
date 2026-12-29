@@ -12,6 +12,7 @@
     "PackRepositoryMixin",
     "ReloadableServerResourcesMixin",
     "ResourceMixin",
+    "ResourcePackLoaderMixin",
     "ServerboundSelectKnownPacksMixin",
     "ServerConfigurationPacketListenerImplMixin",
     "ServerFunctionLibraryMixin",
@@ -19,6 +20,10 @@
     "SynchronizeRegistriesTaskMixin"
   ],
   "server": [
+    "server.LanguageHookInvoker",
+    "server.LanguageHookMixin",
+    "server.LanguageMixin",
+    "server.PlayerListMixin"
   ],
   "injectors": {
     "defaultRequire": 1

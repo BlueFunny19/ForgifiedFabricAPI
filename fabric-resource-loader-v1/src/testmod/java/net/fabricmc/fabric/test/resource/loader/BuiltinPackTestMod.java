@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.test.resource.loader;
 
 import org.slf4j.Logger;
@@ -40,5 +41,9 @@ public class BuiltinPackTestMod implements ModInitializer {
 				.map(container -> ResourceLoader.registerBuiltinPack(Constants.id("test2"),
 						container, PackActivationType.NORMAL))
 				.filter(success -> !success).ifPresent(success -> LOGGER.warn("Could not register built-in resource pack."));
+		FabricLoader.getInstance().getModContainer(Constants.NAMESPACE)
+				.map(container -> ResourceLoader.registerBuiltinPack(Constants.id("language_overlay"),
+						container, PackActivationType.NORMAL))
+				.filter(success -> !success).ifPresent(success -> LOGGER.warn("Could not register language overlay test pack."));
 	}
 }

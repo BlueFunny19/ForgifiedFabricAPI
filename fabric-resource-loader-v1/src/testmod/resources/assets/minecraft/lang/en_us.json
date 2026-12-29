@@ -1,3 +1,8 @@
 {
-  "text.fabric-resource-loader-v1-testmod.server.lang.override": "Vanilla override test"
+  "text.fabric-resource-loader-v1-testmod.server.lang.override": "Vanilla override test",
+  "text.fabric-resource-loader-v1-testmod.server.lang.base_string": "Base string",
+  "text.fabric-resource-loader-v1-testmod.server.lang.base_component": {
+    "text": "Base component",
+    "color": "blue"
+  }
 }

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.impl.resource.pack;
 
 import java.io.IOException;
@@ -22,9 +23,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.ListIterator;
@@ -32,11 +34,18 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
+import net.neoforged.neoforge.resource.ResourcePackLoader;
+import net.neoforged.neoforgespi.language.IModFileInfo;
 import org.apache.commons.io.IOUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -81,67 +90,155 @@ public final class ModPackResourcesUtil {
 	 * @param type    the type of resource
 	 * @param subPath the resource pack sub path directory in mods, may be {@code null}
 	 */
-	public static List<ModPackResources> getModResourcePacks(FabricLoader fabricLoader, PackType type, @Nullable String subPath) {
-		var sorter = new ModPackResourcesSorter();
+    public static List<ModPackResources> getModResourcePacks(FabricLoader fabricLoader, PackType type,
+                                                             @Nullable String subPath) {
+        var sorter = new ModPackResourcesSorter<ModPackResources>();
+        Map<String, CustomValue.CvObject> ordering = new LinkedHashMap<>();
 
-		Collection<ModContainer> containers = fabricLoader.getAllMods();
-		List<String> allIds = containers.stream().map(ModContainer::getMetadata).map(ModMetadata::getId).toList();
+        for (ModContainer container : fabricLoader.getAllMods()) {
+            ModMetadata metadata = container.getMetadata();
+            String id = metadata.getId();
+            if (metadata.getType().equals("builtin")) {
+                continue;
+            }
 
-		for (ModContainer container : containers) {
-			ModMetadata metadata = container.getMetadata();
-			String id = metadata.getId();
+            ModPackResources pack =
+                    ModNioPackResources.create(id, container, subPath, type, PackActivationType.ALWAYS_ENABLED, true);
+            if (pack == null) {
+                continue;
+            }
 
-			if (metadata.getType().equals("builtin")) {
-				continue;
-			}
+            sorter.addPack(id, pack);
+            CustomValue loadOrder = metadata.getCustomValue(LOAD_ORDER_KEY);
+            if (loadOrder == null) {
+                continue;
+            }
+            if (loadOrder.getType() == CustomValue.CvType.OBJECT) {
+                ordering.put(id, loadOrder.getAsObject());
+            } else {
+                LOGGER.error("[Fabric] Resource load order for {} should be an object", id);
+            }
+        }
 
-			ModPackResources pack = ModNioPackResources.create(id, container, subPath, type, PackActivationType.ALWAYS_ENABLED, true);
+        ordering.forEach((id, order) -> {
+            addLoadOrdering(sorter, id, order.get(Order.BEFORE.jsonKey), Order.BEFORE);
+            addLoadOrdering(sorter, id, order.get(Order.AFTER.jsonKey), Order.AFTER);
+        });
+        return sorter.getPacks(false);
+    }
 
-			if (pack == null) {
-				continue;
-			}
+    private static void addLoadOrdering(ModPackResourcesSorter<ModPackResources> sorter, String id,
+                                        @Nullable CustomValue targets, Order order) {
+        if (targets == null) {
+            return;
+        }
 
-			sorter.addPack(pack);
+        switch (targets.getType()) {
+            case STRING -> sorter.addLoadOrdering(id, targets.getAsString(), order);
+            case ARRAY -> {
+                for (CustomValue target : targets.getAsArray()) {
+                    if (target.getType() == CustomValue.CvType.STRING) {
+                        sorter.addLoadOrdering(id, target.getAsString(), order);
+                    }
+                }
+            }
+            default -> LOGGER.error("[Fabric] {} should be a string or an array", order.jsonKey);
+        }
+    }
 
-			CustomValue loadOrder = metadata.getCustomValue(LOAD_ORDER_KEY);
-			if (loadOrder == null) continue;
+    public static <T> List<T> sortNeoForgeModPacks(List<T> packs, Function<T, String> packIdGetter,
+                                                 List<? extends IModFileInfo> modFiles) {
+        if (packs.size() < 2) {
+            return packs;
+        }
 
-			if (loadOrder.getType() == CustomValue.CvType.OBJECT) {
-				CustomValue.CvObject object = loadOrder.getAsObject();
+        var sorter = new ModPackResourcesSorter<T>();
+        for (T pack : packs) {
+            sorter.addPack(packIdGetter.apply(pack), pack);
+        }
 
-				addLoadOrdering(object, allIds, sorter, Order.BEFORE, id);
-				addLoadOrdering(object, allIds, sorter, Order.AFTER, id);
-			} else {
-				LOGGER.error("[Fabric] Resource load order should be an object");
-			}
-		}
+        Map<String, String> packIds = new HashMap<>();
+        Map<String, String> aliasPackIds = new HashMap<>();
+        Map<String, JsonObject> ordering = new LinkedHashMap<>();
+        for (IModFileInfo modFileInfo : modFiles) {
+            var modFile = modFileInfo.getFile();
+            String packId = ResourcePackLoader.getPackName(modFile);
+            if (!sorter.contains(packId)) {
+                continue;
+            }
 
-		return sorter.getPacks();
-	}
+            for (var mod : modFileInfo.getMods()) {
+                packIds.put(mod.getModId(), packId);
+                if (mod.getModProperties().get("fabric:provides") instanceof List<?> aliases) {
+                    for (Object alias : aliases) {
+                        if (alias instanceof String id) {
+                            aliasPackIds.putIfAbsent(id, packId);
+                        }
+                    }
+                }
+            }
 
-	public static void addLoadOrdering(CustomValue.CvObject object, List<String> allIds, ModPackResourcesSorter sorter, Order order, String currentId) {
-		var modIds = new ArrayList<String>();
+            var metadata = modFile.getContents().get("fabric.mod.json");
+            if (metadata == null) {
+                continue;
+            }
 
-		CustomValue array = object.get(order.jsonKey);
-		if (array == null) return;
+            // Read declarations from the file that supplied the pack, including in development runs.
+            try (var reader = metadata.bufferedReader()) {
+                JsonObject manifest = GSON.fromJson(reader, JsonObject.class);
+                if (manifest == null) {
+                    continue;
+                }
+                if (manifest.get("id") instanceof JsonPrimitive id && id.isString()) {
+                    packIds.putIfAbsent(id.getAsString(), packId);
+                }
+                if (manifest.get("provides") instanceof JsonArray aliases) {
+                    for (JsonElement alias : aliases) {
+                        if (alias instanceof JsonPrimitive id && id.isString()) {
+                            aliasPackIds.putIfAbsent(id.getAsString(), packId);
+                        }
+                    }
+                }
 
-		switch (array.getType()) {
-			case STRING -> modIds.add(array.getAsString());
-			case ARRAY -> {
-				for (CustomValue id : array.getAsArray()) {
-					if (id.getType() == CustomValue.CvType.STRING) {
-						modIds.add(id.getAsString());
-					}
-				}
-			}
-			default -> {
-				LOGGER.error("[Fabric] {} should be a string or an array", order.jsonKey);
-				return;
-			}
-		}
+                if (manifest.get("custom") instanceof JsonObject custom) {
+                    if (custom.get(LOAD_ORDER_KEY) instanceof JsonObject loadOrder) {
+                        ordering.put(packId, loadOrder);
+                    } else if (custom.has(LOAD_ORDER_KEY)) {
+                        LOGGER.error("[Fabric] Resource load order for {} should be an object", packId);
+                    }
+                }
+            } catch (IOException | JsonParseException e) {
+                LOGGER.warn("[Fabric] Couldn't read pack ordering from {}", modFile.getFileName(), e);
+            }
+        }
 
-		modIds.stream().filter(allIds::contains).forEach(modId -> sorter.addLoadOrdering(modId, currentId, order));
-	}
+        // Real IDs take precedence even when an alias was discovered first.
+        aliasPackIds.forEach(packIds::putIfAbsent);
+        ordering.forEach((packId, order) -> {
+            addNeoForgeLoadOrdering(sorter, packIds, packId, order.get(Order.BEFORE.jsonKey), Order.BEFORE);
+            addNeoForgeLoadOrdering(sorter, packIds, packId, order.get(Order.AFTER.jsonKey), Order.AFTER);
+        });
+        return sorter.hasOrdering() ? sorter.getPacks(true) : packs;
+    }
+
+    private static void addNeoForgeLoadOrdering(ModPackResourcesSorter<?> sorter, Map<String, String> packIds,
+                                                String packId, @Nullable JsonElement targets, Order order) {
+        if (targets == null) {
+            return;
+        }
+
+        if (targets instanceof JsonPrimitive id && id.isString()) {
+            sorter.addLoadOrdering(packId, packIds.get(id.getAsString()), order);
+        } else if (targets.isJsonArray()) {
+            for (JsonElement target : targets.getAsJsonArray()) {
+                if (target instanceof JsonPrimitive targetId && targetId.isString()) {
+                    sorter.addLoadOrdering(packId, packIds.get(targetId.getAsString()), order);
+                }
+            }
+        } else {
+            LOGGER.error("[Fabric] {} should be a string or an array", order.jsonKey);
+        }
+    }
 
 	public static void refreshAutoEnabledPacks(List<Pack> enabledProfiles, Map<String, Pack> allProfiles) {
 		LOGGER.debug("[Fabric] Starting internal pack sorting with: {}", enabledProfiles.stream().map(Pack::getId).toList());

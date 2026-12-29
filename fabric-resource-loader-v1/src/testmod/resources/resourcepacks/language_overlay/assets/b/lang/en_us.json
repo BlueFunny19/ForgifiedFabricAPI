@@ -1,0 +1,6 @@
+{
+  "text.fabric-resource-loader-v1-testmod.server.lang.live_fml_reference": {
+    "translate": "text.fabric-resource-loader-v1-testmod.server.lang.live_fml_intermediate",
+    "fallback": "Unresolved FML reference"
+  }
+}

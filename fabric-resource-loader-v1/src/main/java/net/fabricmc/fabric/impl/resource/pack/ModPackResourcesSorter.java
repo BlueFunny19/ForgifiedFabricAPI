@@ -14,125 +14,77 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.impl.resource.pack;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
-import net.fabricmc.fabric.api.resource.v1.pack.ModPackResources;
+import org.jspecify.annotations.Nullable;
+
 import net.fabricmc.fabric.impl.base.toposort.NodeSorting;
 import net.fabricmc.fabric.impl.base.toposort.SortableNode;
 
-public class ModPackResourcesSorter {
-	private final Object lock = new Object();
-	private ModPackResources[] packs;
-	/**
-	 * Registered load phases.
-	 */
-	private final Map<String, LoadPhaseData> phases = new LinkedHashMap<>();
-	/**
-	 * Phases sorted in the correct dependency order.
-	 */
-	private final List<LoadPhaseData> sortedPhases = new ArrayList<>();
+final class ModPackResourcesSorter<T> {
+    private final Map<String, Phase<T>> phases = new LinkedHashMap<>();
+    private boolean hasOrdering;
 
-	ModPackResourcesSorter() {
-		this.packs = new ModPackResources[0];
-	}
+    void addPack(String id, T pack) {
+        this.phases.put(id, new Phase<>(id, pack, this.phases.size()));
+    }
 
-	public List<ModPackResources> getPacks() {
-		return Collections.unmodifiableList(Arrays.asList(this.packs));
-	}
+    boolean contains(String id) {
+        return this.phases.containsKey(id);
+    }
 
-	public void addPack(ModPackResources pack) {
-		Objects.requireNonNull(pack, "Can't register a null pack");
+    void addLoadOrdering(String currentId, @Nullable String targetId, ModPackResourcesUtil.Order order) {
+        Phase<T> current = this.phases.get(currentId);
+        Phase<T> target = this.phases.get(targetId);
+        if (target == null || target == current) {
+            return;
+        }
 
-		String modId = pack.packId();
-		Objects.requireNonNull(modId, "Can't register a pack without a mod id");
+        switch (order) {
+            case BEFORE -> SortableNode.link(current, target);
+            case AFTER -> SortableNode.link(target, current);
+        }
+        this.hasOrdering = true;
+    }
 
-		synchronized (lock) {
-			this.getOrCreatePhase(modId, true).addPack(pack);
-			this.rebuildPackList(packs.length + 1);
-		}
-	}
+    boolean hasOrdering() {
+        return this.hasOrdering;
+    }
 
-	private LoadPhaseData getOrCreatePhase(String id, boolean sortIfCreate) {
-		LoadPhaseData phase = phases.get(id);
+    List<T> getPacks(boolean preserveInputOrder) {
+        List<Phase<T>> sorted = new ArrayList<>(this.phases.values());
+        Comparator<Phase<T>> priority = preserveInputOrder
+                ? Comparator.comparingInt(phase -> phase.index)
+                : Comparator.comparing(phase -> phase.id);
+        if (this.hasOrdering) {
+            NodeSorting.sort(sorted, "mod resource packs", priority);
+        } else if (!preserveInputOrder) {
+            sorted.sort(priority);
+        }
+        return sorted.stream().map(phase -> phase.pack).toList();
+    }
 
-		if (phase == null) {
-			phase = new LoadPhaseData(id);
-			phases.put(id, phase);
-			sortedPhases.add(phase);
+    private static final class Phase<T> extends SortableNode<Phase<T>> {
+        private final String id;
+        private final T pack;
+        private final int index;
 
-			if (sortIfCreate) {
-				NodeSorting.sort(sortedPhases, "mod resource packs", Comparator.comparing(data -> data.modId));
-			}
-		}
+        private Phase(String id, T pack, int index) {
+            this.id = id;
+            this.pack = pack;
+            this.index = index;
+        }
 
-		return phase;
-	}
-
-	private void rebuildPackList(int newLength) {
-		// Rebuild pack list.
-		if (this.sortedPhases.size() == 1) {
-			// Special case with a single phase: use the array of the phase directly.
-			packs = this.sortedPhases.getFirst().packs;
-		} else {
-			var newHandlers = new ModPackResources[newLength];
-			int newHandlersIndex = 0;
-
-			for (LoadPhaseData existingPhase : this.sortedPhases) {
-				int length = existingPhase.packs.length;
-				System.arraycopy(existingPhase.packs, 0, newHandlers, newHandlersIndex, length);
-				newHandlersIndex += length;
-			}
-
-			packs = newHandlers;
-		}
-	}
-
-	public void addLoadOrdering(String firstPhase, String secondPhase, ModPackResourcesUtil.Order order) {
-		Objects.requireNonNull(firstPhase, "Tried to add an ordering for a null phase.");
-		Objects.requireNonNull(secondPhase, "Tried to add an ordering for a null phase.");
-		if (firstPhase.equals(secondPhase)) throw new IllegalArgumentException("Tried to add a phase that depends on itself.");
-
-		synchronized (lock) {
-			LoadPhaseData first = getOrCreatePhase(firstPhase, false);
-			LoadPhaseData second = getOrCreatePhase(secondPhase, false);
-
-			switch (order) {
-				case BEFORE -> LoadPhaseData.link(first, second);
-				case AFTER -> LoadPhaseData.link(second, first);
-			}
-
-			NodeSorting.sort(this.sortedPhases, "event phases", Comparator.comparing(data -> data.modId));
-			rebuildPackList(packs.length);
-		}
-	}
-
-	public static class LoadPhaseData extends SortableNode<LoadPhaseData> {
-		final String modId;
-		ModPackResources[] packs;
-
-		LoadPhaseData(String modId) {
-			this.modId = modId;
-			this.packs = new ModPackResources[0];
-		}
-
-		void addPack(ModPackResources pack) {
-			int oldLength = this.packs.length;
-			this.packs = Arrays.copyOf(packs, oldLength + 1);
-			this.packs[oldLength] = pack;
-		}
-
-		@Override
-		protected String getDescription() {
-			return this.modId;
-		}
-	}
+        @Override
+        protected String getDescription() {
+            return this.id;
+        }
+    }
 }

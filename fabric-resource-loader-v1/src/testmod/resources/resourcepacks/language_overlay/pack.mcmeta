@@ -1,0 +1,15 @@
+{
+  "pack": {
+    "description": "Fabric language overlay test pack",
+    "min_format": 71,
+    "max_format": 2048
+  },
+  "filter": {
+    "block": [
+      {
+        "namespace": "fabric-resource-language-filtered",
+        "path": "lang/en_us\\.json"
+      }
+    ]
+  }
+}

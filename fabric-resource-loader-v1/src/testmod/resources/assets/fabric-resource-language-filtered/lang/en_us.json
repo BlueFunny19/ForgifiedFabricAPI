@@ -1,0 +1,15 @@
+{
+  "text.fabric-resource-loader-v1-testmod.server.lang.filtered": "From bootstrap",
+  "text.fabric-resource-loader-v1-testmod.server.lang.filtered_component": {
+    "text": "Bootstrap component",
+    "color": "red"
+  },
+  "fml.button.open.log": {
+    "text": "Bootstrap loader notice",
+    "color": "gold"
+  },
+  "text.fabric-resource-loader-v1-testmod.server.lang.bootstrap_fml_reference": {
+    "translate": "fml.button.open.log",
+    "fallback": "Unresolved bootstrap loader notice"
+  }
+}

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.impl.resource.pack;
 
 import java.io.IOException;
@@ -208,7 +209,8 @@ public class ModNioPackResources implements PackResources, ModPackResources {
 		int nsEnd = filename.indexOf('/', prefixLen);
 		if (nsEnd < 0) return false;
 
-		return !this.namespaces.get(this.type).contains(filename.substring(prefixLen, nsEnd));
+		// The server language hook reads client assets from packs opened for server data.
+		return !this.namespaces.get(type).contains(filename.substring(prefixLen, nsEnd));
 	}
 
 	private IoSupplier<InputStream> openFile(String filename) {

@@ -1,0 +1,17 @@
+{
+  "text.fabric-resource-loader-v1-testmod.server.lang.base_string": {
+    "translate": "text.fabric-resource-loader-v1-testmod.server.lang.filtered",
+    "fallback": "Pack component",
+    "color": "green"
+  },
+  "text.fabric-resource-loader-v1-testmod.server.lang.base_component": "Pack string",
+  "text.fabric-resource-loader-v1-testmod.server.lang.live_reference": {
+    "translate": "text.fabric-resource-loader-v1-testmod.server.lang.live_intermediate",
+    "fallback": "Unresolved reference"
+  },
+  "text.fabric-resource-loader-v1-testmod.server.lang.live_intermediate": {
+    "translate": "text.fabric-resource-loader-v1-testmod.server.lang.live_target",
+    "fallback": "Unresolved target"
+  },
+  "text.fabric-resource-loader-v1-testmod.server.lang.live_target": "Selected target"
+}

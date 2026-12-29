@@ -14,12 +14,20 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.test.resource.loader;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Objects;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 
@@ -50,4 +58,25 @@ public class BuiltinPackSortingTest {
 		helper.assertTrue(loadedRecipes == 1, Component.literal("Unexpected loaded recipe count: " + loadedRecipes));
 		helper.succeed();
 	}
+
+    @GameTest
+    public void builtinLanguageSorting(GameTestHelper helper) throws IOException {
+        // Check the live pack order independently of translations retained from bootstrap.
+        Identifier language = Identifier.fromNamespaceAndPath("fabric-resource-order-test", "lang/en_us.json");
+        var selected = helper.getLevel().getServer().getServerResources().resourceManager().listPacks()
+                .map(pack -> pack.getResource(PackType.CLIENT_RESOURCES, language))
+                .filter(Objects::nonNull)
+                .reduce((lower, higher) -> higher)
+                .orElseThrow(() -> helper.assertionException(Component.literal("No test language pack was loaded")));
+
+        try (var stream = selected.get()) {
+            var fromPack = new HashMap<String, String>();
+            Language.loadFromJson(stream, fromPack::put);
+            String winner = fromPack.get(LanguageTestMod.ORDERED_KEY);
+            helper.assertTrue(LanguageTestMod.EXPECTED_ORDERED_TRANSLATION.equals(winner),
+                    Component.literal("Unexpected winning language file: " + winner));
+        }
+
+        helper.succeed();
+    }
 }
