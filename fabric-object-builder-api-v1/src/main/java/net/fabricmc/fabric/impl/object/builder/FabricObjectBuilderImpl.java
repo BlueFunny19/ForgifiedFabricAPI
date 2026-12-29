@@ -1,3 +1,4 @@
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.impl.object.builder;
 
 import net.neoforged.bus.api.IEventBus;
@@ -24,6 +25,6 @@ public class FabricObjectBuilderImpl {
 	}
 
 	private static void onModifyEntityAttributes(EntityAttributeModificationEvent event) {
-		FabricDefaultAttributeRegistryImpl.invokeModify();
+		FabricDefaultAttributeRegistryImpl.invokeModify(event);
 	}
 }

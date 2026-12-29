@@ -1,3 +1,4 @@
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 import net.neoforged.moddevgradle.dsl.ModDevExtension
 
 val versionMc: String by rootProject
@@ -68,9 +69,13 @@ tasks {
     }
 
     named<ProcessResources>("processResources") {
+        val sharedIcon = rootProject.file("src/main/resources/assets/fabric/icon.png")
+        inputs.file(sharedIcon).withPathSensitivity(PathSensitivity.NONE)
         filesMatching("assets/*/icon.png") {
-            exclude()
-            rootProject.file("src/main/resources/assets/fabric/icon.png").copyTo(destinationDir.resolve(path))
+            if (file != sharedIcon) {
+                exclude()
+                sharedIcon.copyTo(destinationDir.resolve(path), overwrite = true)
+            }
         }
     }
 }

@@ -1,24 +1,20 @@
-import me.modmuss50.mpp.ReleaseType
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 import org.apache.commons.codec.digest.DigestUtils
-import org.eclipse.jgit.api.Git
 import org.sinytra.ffapi.task.MergeAccessTransformersTask
 import org.sinytra.ffapi.task.MergeInterfaceInjectionTask
+import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
     java
     `maven-publish`
     id("net.neoforged.moddev") // Version declared in buildSrc
-    id("me.modmuss50.mod-publish-plugin") version "2.0.+"
 }
 
 val implementationVersion: String by project
+val forkRevision: String by project
 val versionMc: String by project
 val versionNeoForge: String by project
 val versionForgifiedFabricLoader: String by project
-val curseforge_minecraft_versions: String by project
-
-val curseForgeId: String by project
-val modrinthId: String by project
 
 val META_PROJECTS: List<String> = listOf(
     "deprecated",
@@ -26,11 +22,8 @@ val META_PROJECTS: List<String> = listOf(
     "fabric-api-bom",
     "fabric-api-catalog"
 )
-val DEV_ONLY_MODULES: List<String> = listOf(
-    "fabric-gametest-api-v1"
-)
 
-ext["getSubprojectVersion"] = object : groovy.lang.Closure<Unit>(this) {
+ext["getSubprojectVersion"] = object : groovy.lang.Closure<String>(this) {
     fun doCall(project: Project): String {
         return getSubprojectVersion(project)
     }
@@ -46,19 +39,10 @@ ext["testDependencies"] = object : groovy.lang.Closure<Unit>(this) {
     }
 }
 
-val upstreamVersion = version
+version = "$version+$versionMc+$implementationVersion-$forkRevision"
 
-ext["upstreamVersion"] = upstreamVersion
-
-version = "$upstreamVersion+$versionMc+$implementationVersion${(if (System.getenv("GITHUB_RUN_NUMBER") == null) "+local" else "")}"
-println("Version: $version")
-
-val injectedInterfaces = configurations.create("injectedInterfaces")
-
-// The root project does not apply the modules' interface injection data to its own (non-recompiled)
-// Minecraft jar. NeoForge's binary injector (installertools 4.0.12, also on 26.2) writes generic arguments into the
-// interface class name ("FabricEntityType$Builder<T>"), which breaks the root gametest/client runs. At runtime
-// the interfaces come from FFAPI's mixins anyway, like in production. The data is still merged and published.
+// Root runs get the interfaces from FFAPI's mixins, like in production. Applying the module data to
+// the root binary can bake generic type arguments into class names. Still merge and publish the data.
 val moduleInterfaceInjectionData: Configuration = configurations.create("moduleInterfaceInjectionData") {
     isCanBeConsumed = false
     isCanBeResolved = true
@@ -83,23 +67,6 @@ val ENABLE_RECOMP_FOR = listOf(
 allprojects {
     apply(plugin = "maven-publish")
 
-    publishing {
-        repositories {
-            val env = System.getenv()
-            if (env["MAVEN_URL"] != null) {
-                repositories.maven {
-                    url = uri(env["MAVEN_URL"] as String)
-                    if (env["MAVEN_USERNAME"] != null) {
-                        credentials {
-                            username = env["MAVEN_USERNAME"]
-                            password = env["MAVEN_PASSWORD"]
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     group = "org.sinytra.forgified-fabric-api"
 
     if (project.name in META_PROJECTS) {
@@ -114,15 +81,20 @@ allprojects {
         withSourcesJar()
     }
 
+    tasks.withType<Jar>().configureEach {
+        from(rootProject.files("LICENSE", "NOTICE")) {
+            into("META-INF/licenses/ForgifiedFabricAPI")
+        }
+    }
+
     repositories {
         mavenCentral()
-        mavenLocal()
         maven {
             name = "FabricMC"
             url = uri("https://maven.fabricmc.net")
         }
         maven {
-            name = "Mojank"
+            name = "Mojang"
             url = uri("https://libraries.minecraft.net/")
         }
         maven {
@@ -251,32 +223,27 @@ neoForge {
     }
 }
 
-publishMods {
-    file.set(tasks.jar.flatMap { it.archiveFile })
-    changelog.set(providers.environmentVariable("CHANGELOG").orElse("# ${project.version}"))
-    type.set(providers.environmentVariable("PUBLISH_RELEASE_TYPE").orElse("alpha").map(ReleaseType::of))
-    modLoaders.add("neoforge")
-    dryRun.set(!providers.environmentVariable("CI").isPresent)
-    displayName.set("[$versionMc] Forgified Fabric API ${project.version}")
+val gameTestReport = layout.projectDirectory.file("run/ffapi-tests.xml")
+neoForge.runs.named("gametestServer") {
+    programArguments.addAll("--report", gameTestReport.asFile.name)
+}
 
-    val compatibleVersions = curseforge_minecraft_versions.split(",")
-
-    github {
-        accessToken.set(providers.environmentVariable("GITHUB_TOKEN"))
-        repository.set(providers.environmentVariable("GITHUB_REPOSITORY").orElse(""))
-        commitish.set(providers.environmentVariable("GITHUB_SHA").orElse(""))
-    }
-    curseforge {
-        accessToken.set(providers.environmentVariable("CURSEFORGE_TOKEN"))
-        projectId.set(curseForgeId)
-        minecraftVersions = compatibleVersions
-        client.set(true)
-        server.set(true)
-    }
-    modrinth {
-        accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
-        projectId.set(modrinthId)
-        minecraftVersions = compatibleVersions
+tasks.named("runGametestServer") {
+    doFirst { gameTestReport.asFile.delete() }
+    doLast {
+        // Early loader exits can return zero without discovering the Fabric test mods.
+        val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(gameTestReport.asFile)
+        val cases = xml.getElementsByTagName("testcase")
+        val names = (0 until cases.length).map { cases.item(it).attributes.getNamedItem("name").nodeValue }
+        val required = setOf(
+            "fabric_content_registries_v0_testmod:content_registry_game_test_water_current_ignores_unresolved_fluid",
+            "fabric_resource_loader_v1_testmod:packaged_language_test_language_uses_only_selected_and_unfiltered_packs",
+            "fabric_resource_conditions_api_v1_testmod:default_resource_conditions_test_features_enabled"
+        )
+        val missing = required - names.toSet()
+        check(missing.isEmpty() && listOf("failure", "error", "skipped").all { xml.getElementsByTagName(it).length == 0 }) {
+            "Incomplete Fabric game tests, missing $missing. See ${gameTestReport.asFile}"
+        }
     }
 }
 
@@ -293,24 +260,25 @@ dependencies {
     }
 }
 
-val git: Git? = runCatching { Git.open(rootDir) }.getOrNull()
+fun gitOutput(vararg arguments: String): String = providers.exec {
+    workingDir(rootDir)
+    commandLine(listOf("git", "--literal-pathspecs") + arguments)
+}.standardOutput.asText.get().trim()
+
+val minecraftVersionHash = DigestUtils.sha256Hex(versionMc).take(2)
+val versioningHead: String by lazy {
+    check(gitOutput("rev-parse", "--is-shallow-repository") == "false") {
+        "Module versions require full Git history. Fetch the complete history and try again."
+    }
+    gitOutput("rev-parse", "HEAD")
+}
 
 fun getSubprojectVersion(project: Project): String {
-    // Get the version from the gradle.properties file
-    val version = properties["${project.name}-version"] as? String
-        ?: throw NullPointerException("Could not find version for " + project.name)
-
-    if (git == null) {
-        return "$version+nogit"
-    }
-
-    val dirPath = project.projectDir.relativeTo(rootProject.projectDir)
-    val latestCommits = git.log().addPath(dirPath.path).setMaxCount(1).call().toList()
-    if (latestCommits.isEmpty()) {
-        return "$version+uncommited"
-    }
-
-    return version + "+" + latestCommits[0].id.name.substring(0, 8) + DigestUtils.sha256Hex(versionMc).substring(0, 2)
+    val moduleVersion = rootProject.property("${project.name}-version").toString()
+    val path = project.projectDir.relativeTo(rootDir).invariantSeparatorsPath
+    val revision = gitOutput("log", "-1", "--format=%H", versioningHead, "--", path)
+    check(revision.isNotEmpty()) { "No committed history for module $path" }
+    return "$moduleVersion+${revision.take(8)}$minecraftVersionHash-$forkRevision"
 }
 
 fun moduleDependencies(project: Project, depNames: List<String>) {
@@ -342,8 +310,4 @@ neoForge.runs {
             loadedMods.set(loadedMods.map { it.filterNot { it.name.contains("testmod") } }.get())
         }
     }
-
-//    named("testmodServer") {
-//        loadedMods.set(loadedMods.map { it.filter { it.name.contains("recipe") || !it.name.contains("testmod") } }.get())
-//    }
 }

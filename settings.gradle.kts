@@ -1,3 +1,4 @@
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 pluginManagement {
     repositories {
         gradlePluginPortal()
@@ -22,13 +23,11 @@ plugins {
 
 rootProject.name = "forgified-fabric-api"
 
+val ffapiProperties = java.util.Properties().apply {
+    rootDir.resolve("ffapi.gradle.properties").inputStream().use(::load)
+}
 gradle.beforeProject {
-    val localPropertiesFile = rootDir.resolve("ffapi.gradle.properties")
-    if (localPropertiesFile.exists()) {
-        val localProperties = java.util.Properties()
-        localProperties.load(localPropertiesFile.inputStream())
-        localProperties.forEach { (k, v) -> if (k is String) project.extra.set(k, v) }
-    }
+    ffapiProperties.stringPropertyNames().forEach { project.extra.set(it, ffapiProperties.getProperty(it)) }
 }
 
 include("fabric-api-bom")

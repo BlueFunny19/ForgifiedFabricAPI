@@ -7,6 +7,7 @@
     "DefaultAttributesAccessor",
     "DefaultAttributesMixin",
     "DetectorRailBlockMixin",
+    "EntityAttributeModificationEventAccessor",
     "EntityTypeBuilderMixin",
     "EntityTypeMixin",
     "SavedDataStorageMixin",

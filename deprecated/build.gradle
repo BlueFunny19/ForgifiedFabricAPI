@@ -1,44 +1,22 @@
-/**
- * This project generates a maven bill of materials (BOM) that includes the deprecated modules, alongside the main project.
- */
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 version = rootProject.version
 
 publishing {
 	publications {
-		mavenJava(MavenPublication) {
+		register('mavenJava', MavenPublication) {
 			artifactId = 'fabric-api-deprecated'
-
-			List<Map<String, String>> dependencies = []
-
-			allprojects.each {
-				if (it.name == "deprecated") {
-					return // Dont depend on yourself :)
-				}
-
-				// Depend on all of the deprecated projects
-				if (!it.path.startsWith(":deprecated")) {
-					return
-				}
-
-				dependencies.add([
-					'groupId': it.group,
-					'artifactId': it.name,
-					'version': getSubprojectVersion(it),
-					'scope': 'compile'
-				])
-			}
-
-			def thisGroup = group
-			def thisVersion = version
-
-			pom.withXml {
-				def depsNode = asNode().appendNode("dependencies")
-				for (dep in dependencies) {
-					def depNode = depsNode.appendNode("dependency")
-					depNode.appendNode("groupId", dep['groupId'])
-					depNode.appendNode("artifactId", dep['artifactId'])
-					depNode.appendNode("version", dep['version'])
-					depNode.appendNode("scope", dep['scope'])
+			pom {
+				packaging = 'pom'
+				withXml {
+					def depsNode = asNode().appendNode('dependencies')
+					subprojects.each { proj ->
+						def publication = proj.publishing.publications.mavenJava
+						def depNode = depsNode.appendNode('dependency')
+						depNode.appendNode('groupId', publication.groupId)
+						depNode.appendNode('artifactId', publication.artifactId)
+						depNode.appendNode('version', publication.version)
+						depNode.appendNode('scope', 'compile')
+					}
 				}
 			}
 		}

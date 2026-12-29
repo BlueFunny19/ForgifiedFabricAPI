@@ -1,3 +1,4 @@
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 plugins {
 	id 'version-catalog'
 }
@@ -10,52 +11,26 @@ publishing.publications {
 	}
 }
 
-tasks.withType(GenerateModuleMetadata) {
-	// todo: RemoteSignJar fails when this is false (as set by parent build script)
-	enabled = true
-}
+gradle.projectsEvaluated {
+	catalog {
+		versionCatalog {
+			for (proj in rootProject.allprojects) {
+				def publication = proj.publishing.publications.findByName('mavenJava')
+				if (proj == project || publication == null) {
+					continue
+				}
 
-// Avoid configuration ordering issues by creating the catalog entries during task execution time
-tasks.register('configureCatalog') {
-	doConfigureCatalog()
-}
-
-tasks.named('generateCatalogAsToml') {
-	dependsOn('configureCatalog')
-}
-
-def doConfigureCatalog() {
-	for (proj in rootProject.allprojects) {
-		if (proj == project) { // the catalog itself
-			continue
-		}
-
-		String catalogName = proj.name
-		if (catalogName == 'fabric-api-base') {
-			catalogName = 'base'
-		} else if (catalogName == 'fabric-api-bom') {
-			catalogName = 'bom'
-		} else if (catalogName == 'deprecated') {
-			catalogName = 'deprecated-fabric-api'
-		} else if (catalogName == 'fabric-api') {
-			catalogName = 'fabric-api'
-		} else if (catalogName == 'internal') {
-			catalogName = 'internal-forgified-fabric-api'	
-		} else {
-			catalogName = catalogName.substring('fabric-'.length())
-		}
-
-		if (proj.parent != null && proj.parent.name == 'deprecated') {
-			catalogName = 'deprecated-' + catalogName
-		}
-
-		if (proj.parent != null && proj.parent.name == 'internal') {
-			catalogName = 'internal-' + catalogName
-		}
-
-		catalog {
-			versionCatalog {
-				library(catalogName, "net.fabricmc.fabric-api:${proj.name}:${proj.version}")
+				String alias = switch (proj.name) {
+					case 'forgified-fabric-api' -> 'fabric-api'
+					case 'fabric-api-base' -> 'base'
+					case 'fabric-api-bom' -> 'bom'
+					case 'deprecated' -> 'deprecated-fabric-api'
+					default -> proj.name.replaceFirst('^(fabric|ffapi)-', '')
+				}
+				if (proj.parent?.name in ['deprecated', 'internal']) {
+					alias = "${proj.parent.name}-${alias}"
+				}
+				library(alias, "${publication.groupId}:${publication.artifactId}:${publication.version}")
 			}
 		}
 	}

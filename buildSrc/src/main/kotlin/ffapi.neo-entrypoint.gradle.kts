@@ -1,3 +1,4 @@
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 import net.fabricmc.loader.impl.metadata.*
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
@@ -107,22 +108,33 @@ abstract class GenerateForgeModEntrypoint : DefaultTask() {
         val entrypointInitializers = listOf(commonEntrypointInit, clientEntrypointInit, serverEntrypointInit)
             .filter(String::isNotEmpty)
             .joinToString(separator = separator)
-        val testEnvSetup = if (testEnvironment.get())
-            """// Setup test environment
-                    net.neoforged.neoforge.registries.GameData.unfreezeData();$separator"""
-        else ""
+        val deferTestInitialization = testEnvironment.get() && entrypointInitializers.isNotEmpty()
+        val constructorBody = if (deferTestInitialization) {
+            """bus.addListener(net.neoforged.fml.event.lifecycle.FMLConstructModEvent.class,
+                            event -> event.enqueueWork(this::initializeTestMod));"""
+        } else {
+            entrypointInitializers
+        }
+        val testInitializer = if (deferTestInitialization) {
+            """
+                private void initializeTestMod() {
+                    // Fabric test mods register directly into vanilla registries.
+                    net.neoforged.neoforge.registries.GameData.unfreezeData();
+                    $entrypointInitializers
+                }"""
+        } else ""
 
         val template = """
             package $packageName;
             
             @net.neoforged.fml.common.Mod($className.MOD_ID)
             public class $className {
-                public static final String MOD_ID = "$modid";  
-                public static final String RAW_MOD_ID = "${modMetadata.id}";  
+                public static final String MOD_ID = "$modid";
+                public static final String RAW_MOD_ID = "${modMetadata.id}";
             
                 public $className(net.neoforged.bus.api.IEventBus bus) {
-                    $testEnvSetup$entrypointInitializers
-                }
+                    $constructorBody
+                }$testInitializer
             }
         """.trimIndent()
 

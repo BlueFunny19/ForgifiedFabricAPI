@@ -1,3 +1,4 @@
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package org.sinytra.ffapi.impl.fluids;
 
 import java.util.Map.Entry;
@@ -7,6 +8,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,6 +34,7 @@ public class FluidTypesImpl {
 
 	public FluidTypesImpl(IEventBus bus) {
 		bus.addListener(EventPriority.LOWEST, FluidTypesImpl::setupFluidTypes);
+		NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, FabricFluidTypes::invalidateBehaviors);
 	}
 
 	private static void setupFluidTypes(FMLCommonSetupEvent event) {

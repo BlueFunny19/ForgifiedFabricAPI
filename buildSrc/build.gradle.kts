@@ -1,3 +1,4 @@
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 plugins {
     java
     `java-base`
@@ -39,6 +40,4 @@ dependencies {
     implementation("dev.architectury:at:1.0.1")
 
     implementation("commons-codec:commons-codec:1.17.0")
-    
-    implementation("org.eclipse.jgit:org.eclipse.jgit:6.9.0.202403050737-r")
 }

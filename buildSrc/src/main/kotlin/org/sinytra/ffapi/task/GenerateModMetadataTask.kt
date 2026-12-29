@@ -1,3 +1,4 @@
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package org.sinytra.ffapi.task
 
 import com.google.gson.JsonParser
@@ -100,31 +101,19 @@ abstract class GenerateModMetadataTask : DefaultTask() {
             val baseDependencies: MutableList<ModDependency> = mutableListOf()
 
             if (forgeVersionString.isPresent) {
-                val parts = forgeVersionString.get().split(".")
-                val neoMajorMC = parts[0]
-                val neoMinorMC = parts[1]
-                val neoPatchMC = parts[2]
-                val neoBuild = parts[3]
-                val nextMajor = neoMajorMC.toInt() + 1
-
                 baseDependencies += ModDependency(
                     "neoforge",
                     "required",
-                    "[$neoMajorMC.$neoMinorMC.$neoPatchMC.$neoBuild,$nextMajor)",
+                    "[${forgeVersionString.get()},)",
                     "NONE",
                     "BOTH"
                 )
             }
             if (minecraftVersionString.isPresent) {
-                val parts = minecraftVersionString.get().split(".")
-                val mcMajor = parts[0]
-                val mcMinor = parts[1]
-                val nextMajor = mcMajor.toInt() + 1
-
                 baseDependencies += ModDependency(
                     "minecraft",
                     "required",
-                    "[$mcMajor.$mcMinor,$nextMajor)",
+                    "[${minecraftVersionString.get()}]",
                     "NONE",
                     "BOTH"
                 )
@@ -151,7 +140,7 @@ abstract class GenerateModMetadataTask : DefaultTask() {
                     iconFile = json.get("icon")?.asString,
                     authors = (listOf("Sinytra") + (json.getAsJsonArray("authors")?.map { it.asString } ?: emptyList())).joinToString(separator = ", "),
                     description = json.get("description")?.asString,
-                    displayURL = "https://github.com/Sinytra/ForgifiedFabricAPI"
+                    displayURL = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/26.3"
                 )
             )
             val mixins = json.getAsJsonArray("mixins")?.map {
@@ -170,8 +159,8 @@ abstract class GenerateModMetadataTask : DefaultTask() {
                 modproperties["sinytra:use_default_fluid_type"] = true
             }
 
-            if (normalModid != originalModid) {
-                modproperties["fabric:provides"] = listOf(originalModid);
+            if (providedMods.isNotEmpty()) {
+                modproperties["fabric:provides"] = providedMods
             }
 
             json.getAsJsonObject("entrypoints")
@@ -188,7 +177,7 @@ abstract class GenerateModMetadataTask : DefaultTask() {
                 loaderVersion = "*",
                 license = json.get("license")?.asString ?: "All Rights Reserved",
                 displayTest,
-                issueTrackerURL = "https://github.com/Sinytra/ForgifiedFabricAPI/issues",
+                issueTrackerURL = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/26.3#troubleshooting",
 
                 mods,
                 dependencies = mapOf(normalModid to allDependencies),

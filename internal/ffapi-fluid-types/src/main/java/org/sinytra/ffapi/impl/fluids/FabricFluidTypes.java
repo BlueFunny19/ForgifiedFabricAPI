@@ -1,3 +1,4 @@
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package org.sinytra.ffapi.impl.fluids;
 
 import java.util.HashMap;
@@ -6,6 +7,7 @@ import java.util.Map;
 import com.mojang.datafixers.util.Pair;
 import net.neoforged.neoforge.common.SoundAction;
 import net.neoforged.neoforge.common.SoundActions;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
@@ -31,6 +33,16 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributeHandler;
 
 public class FabricFluidTypes {
 	private static final Map<Fluid, FluidType> FLUID_TYPES = new HashMap<>();
+	private static volatile Object behaviorEpoch = new Object();
+
+	static void invalidateBehaviors(TagsUpdatedEvent event) {
+		if (event.shouldUpdateStaticData()) {
+			behaviorEpoch = new Object();
+		}
+	}
+
+	private record CachedBehavior(Object epoch, Pair<TagKey<Fluid>, FluidBehavior> behavior) {
+	}
 
 	public static FluidType getFluidType(Fluid fluid) {
 		return FLUID_TYPES.get(fluid);
@@ -59,7 +71,7 @@ public class FabricFluidTypes {
 		@Nullable
 		private final FluidVariantAttributeHandler handler;
 		@Nullable
-		private Pair<TagKey<Fluid>, FluidBehavior> behavior;
+		private volatile CachedBehavior cachedBehavior;
 
 		public FabricFluidType(Properties properties, FluidVariant variant,
 		                       @Nullable FluidVariantAttributeHandler handler) {
@@ -68,11 +80,18 @@ public class FabricFluidTypes {
 			this.handler = handler;
 		}
 
+		@Nullable
 		private Pair<TagKey<Fluid>, FluidBehavior> getBehavior() {
-			if (this.behavior == null) {
-				this.behavior = FluidTypesImpl.getBehavior(this.variant.getFluid());
+			Object epoch = behaviorEpoch;
+			CachedBehavior cached = this.cachedBehavior;
+
+			if (cached != null && cached.epoch() == epoch) {
+				return cached.behavior();
 			}
-			return this.behavior;
+
+			Pair<TagKey<Fluid>, FluidBehavior> behavior = FluidTypesImpl.getBehavior(this.variant.getFluid());
+			this.cachedBehavior = behavior == null ? null : new CachedBehavior(epoch, behavior);
+			return behavior;
 		}
 
 		@Override
@@ -130,10 +149,12 @@ public class FabricFluidTypes {
 
 		@Override
 		public boolean move(LivingEntity entity, Vec3 movementVector, double gravity) {
-			if (getBehavior() != null) {
+			var behavior = this.getBehavior();
+
+			if (behavior != null) {
 				boolean isFalling = entity.getDeltaMovement().y <= 0;
 				double oldY = entity.getY();
-				getBehavior().getSecond().travelInFluid(getBehavior().getFirst(), entity, movementVector, gravity, isFalling, oldY);
+				behavior.getSecond().travelInFluid(behavior.getFirst(), entity, movementVector, gravity, isFalling, oldY);
 				return true;
 			}
 			return super.move(entity, movementVector, gravity);
@@ -141,24 +162,30 @@ public class FabricFluidTypes {
 
 		@Override
 		public boolean canSwim(Entity entity) {
-			if (getBehavior() != null) {
-				return getBehavior().getSecond().canSwimInFluid(getBehavior().getFirst(), entity);
+			var behavior = this.getBehavior();
+
+			if (behavior != null) {
+				return behavior.getSecond().canSwimInFluid(behavior.getFirst(), entity);
 			}
 			return super.canSwim(entity);
 		}
 
 		@Override
 		public boolean canDrownIn(LivingEntity entity) {
-			if (getBehavior() != null) {
-				return getBehavior().getSecond().canDrownInFluid(getBehavior().getFirst(), entity);
+			var behavior = this.getBehavior();
+
+			if (behavior != null) {
+				return behavior.getSecond().canDrownInFluid(behavior.getFirst(), entity);
 			}
 			return super.canDrownIn(entity);
 		}
 
 		@Override
 		public boolean supportsBoating(AbstractBoat boat) {
-			if (getBehavior() != null) {
-				return getBehavior().getSecond().canSupportBoat(getBehavior().getFirst(), boat);
+			var behavior = this.getBehavior();
+
+			if (behavior != null) {
+				return behavior.getSecond().canSupportBoat(behavior.getFirst(), boat);
 			}
 			return super.supportsBoating(boat);
 		}

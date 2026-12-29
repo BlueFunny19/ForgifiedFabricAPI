@@ -14,34 +14,58 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.impl.object.builder;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Predicate;
+
+import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier.Builder;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
-import net.fabricmc.fabric.mixin.object.builder.DefaultAttributesAccessor;
+import net.fabricmc.fabric.mixin.object.builder.EntityAttributeModificationEventAccessor;
 
 public final class FabricDefaultAttributeRegistryImpl {
-	// a single bulk modification is applied when the registries are frozen since at that point
-	// everything should be registered
-	public static void invokeModify() {
-		FabricDefaultAttributeRegistry.MODIFY.invoker().modify(new ModifyContextImpl());
+	public static void invokeModify(EntityAttributeModificationEvent event) {
+		var context = new ModifyContextImpl(event);
+		FabricDefaultAttributeRegistry.MODIFY.invoker().modify(context);
+		context.pending.putAll(context.modified);
 	}
 
-	static class ModifyContextImpl implements FabricDefaultAttributeRegistry.ModifyContext {
+	private static final class ModifyContextImpl implements FabricDefaultAttributeRegistry.ModifyContext {
+		private final EntityAttributeModificationEvent event;
+		private final Map<EntityType<? extends LivingEntity>, Builder> pending;
+		private final Map<EntityType<? extends LivingEntity>, Builder> modified = new HashMap<>();
+
+		private ModifyContextImpl(EntityAttributeModificationEvent event) {
+			this.event = event;
+			this.pending = ((EntityAttributeModificationEventAccessor) event).fabric_getEntityAttributes();
+		}
+
 		@Override
 		public void modify(Predicate<EntityType<? extends LivingEntity>> entityTypePredicate, FabricDefaultAttributeRegistry.ModifyConsumer consumer) {
-			DefaultAttributesAccessor.getRegistry().forEach((type, supplier) -> {
+			for (var type : event.getTypes()) {
 				if (entityTypePredicate.test(type)) {
-					AttributeSupplier.Builder builder = new AttributeSupplier.Builder(supplier);
-					consumer.accept(type, builder);
-					DefaultAttributesAccessor.getRegistry().put(type, builder.build());
+					consumer.accept(type, modified.computeIfAbsent(type, this::seedBuilder));
 				}
-			});
+			}
+		}
+
+		private Builder seedBuilder(EntityType<? extends LivingEntity> type) {
+			Builder builder = new Builder(DefaultAttributes.getSupplier(type));
+			// Include native edits already made during this event as well as the effective defaults.
+			Builder pendingBuilder = pending.get(type);
+			if (pendingBuilder != null) {
+				builder.combine(pendingBuilder);
+			}
+
+			return builder;
 		}
 	}
 

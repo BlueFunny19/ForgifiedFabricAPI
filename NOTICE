@@ -1,0 +1,15 @@
+Forgified Fabric API
+Based on FabricMC Fabric API and Sinytra Forgified Fabric API, including the 26.3 port by zoom-packers.
+Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
+Source: https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/26.3
+
+The following upstream JSON resources were modified for this port. Their notices are listed here because JSON does not support comments:
+  src/main/resources/fabric.mod.json
+  fabric-content-registries-v0/src/main/resources/fabric-content-registries-v0.mixins.json
+  fabric-content-registries-v0/src/testmod/resources/data/fabric-content-registries-v0-testmod/tags/fluid/test_fluid.json
+  fabric-object-builder-api-v1/src/main/resources/fabric-object-builder-v1.mixins.json
+  fabric-registry-sync-v0/src/main/resources/fabric-registry-sync-v0.mixins.json
+  fabric-resource-loader-v1/src/main/resources/fabric-resource-loader-v1.mixins.json
+  fabric-resource-loader-v1/src/testmod/resources/assets/minecraft/lang/en_us.json
+  fabric-resource-loader-v1/src/testmod/resources/fabric-resource-loader-v1-testmod.mixins.json
+  fabric-resource-loader-v1/src/testmod/resources/fabric.mod.json
