@@ -7,9 +7,12 @@
     "BaseMappedRegistryMixin",
     "MappedRegistryAccessor",
     "MinecraftServerMixin",
+    "NetworkRegistryLoadTaskMixin",
+    "NewDatapackRegistryEventAccessor",
     "RegistryDataLoaderMixin",
     "RegistryManagerAccessor",
-    "RegistryMixin"
+    "RegistryMixin",
+    "RegistrySynchronizationMixin"
   ],
   "injectors": {
     "defaultRequire": 1

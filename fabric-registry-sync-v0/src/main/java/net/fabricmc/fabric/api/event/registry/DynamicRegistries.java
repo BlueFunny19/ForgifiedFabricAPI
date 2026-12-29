@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.api.event.registry;
 
 import java.util.List;
@@ -192,8 +193,7 @@ public final class DynamicRegistries {
 	 * @param <T>          the entry type of the registry
 	 */
 	public static <T> void registerSynced(ResourceKey<? extends Registry<T>> key, Codec<T> serverCodec, Codec<T> clientCodec, SyncOption... options) {
-		DynamicRegistriesImpl.register(key, serverCodec);
-		DynamicRegistriesImpl.addSyncedRegistry(key, clientCodec, options);
+		DynamicRegistriesImpl.registerSynced(key, serverCodec, clientCodec, options);
 	}
 
 	/**
