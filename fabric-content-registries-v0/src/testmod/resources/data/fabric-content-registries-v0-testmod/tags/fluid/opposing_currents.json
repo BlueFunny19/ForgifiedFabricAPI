@@ -1,0 +1,6 @@
+{
+  "values": [
+    "minecraft:flowing_water",
+    "fabric-content-registries-v0-testmod:test_fluid_flowing"
+  ]
+}

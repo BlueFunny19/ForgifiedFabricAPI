@@ -14,19 +14,27 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.mixin.content.registry.fluid;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.gen.Invoker;
 
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-// MC 26.3 moved current accumulation from EntityFluidInteraction$Tracker to EntityFluidInteraction$CurrentAccumulator
 @Mixin(targets = "net.minecraft.world.entity.EntityFluidInteraction$CurrentAccumulator")
-public interface EntityFluidInteractionTrackerAccessor {
+public interface CurrentAccumulatorMixin {
+	@Accessor
+	double getHeight();
+
 	@Accessor
 	Vec3 getAccumulatedCurrent();
 
 	@Accessor
 	int getCurrentCount();
+
+	@Invoker
+	void callApplyTo(Entity entity, double scale);
 }

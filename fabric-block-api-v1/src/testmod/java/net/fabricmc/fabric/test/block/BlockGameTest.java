@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.test.block;
 
 import net.minecraft.core.BlockPos;
@@ -47,6 +48,15 @@ public class BlockGameTest {
 
 			helper.succeed();
 		});
+	}
+
+	@GameTest
+	public void placingTestFluidAboveBlueIceCreatesIceImmediately(GameTestHelper helper) {
+		BlockPos base = new BlockPos(2, 1, 2);
+		helper.setBlock(base, Blocks.BLUE_ICE);
+		helper.setBlock(base.above(), BlockTest.TEST_FLUID_BLOCK);
+		helper.assertBlockPresent(Blocks.ICE, base.above());
+		helper.succeed();
 	}
 
 	@GameTest(maxTicks = 40)

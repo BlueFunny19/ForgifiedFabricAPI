@@ -14,15 +14,23 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.test.content.registry;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BiConsumer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -37,11 +45,18 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 
 public class ContentRegistryGameTest {
+	private static final TagKey<Fluid> STILL_WATER_CURRENT = TagKey.create(Registries.FLUID,
+			Identifier.fromNamespaceAndPath(ContentRegistryTest.MOD_ID, "still_water_current"));
+	private static final TagKey<Fluid> OPPOSING_CURRENTS = TagKey.create(Registries.FLUID,
+			Identifier.fromNamespaceAndPath(ContentRegistryTest.MOD_ID, "opposing_currents"));
+
 	private void smelt(GameTestHelper helper, ItemStack fuelStack, BiConsumer<AbstractFurnaceBlockEntity, HopperBlockEntity> callback) {
 		// Create a furnace to simulate smelting in
 		// A blast furnace will smelt twice as fast, so it is used here
@@ -151,6 +166,182 @@ public class ContentRegistryGameTest {
 		helper.assertBlockPresent(Blocks.DIAMOND_ORE, pos);
 		helper.assertValueEqual(axe.getDamageValue(), 1, Component.literal("axe damage"));
 		helper.succeed();
+	}
+
+	@GameTest
+	public void waterCurrentIgnoresUnresolvedFluid(GameTestHelper helper) {
+		Entity entity = spawnInFlowingFluid(helper, (LiquidBlock) Blocks.WATER);
+		assertFluidCurrent(helper, entity, FluidTags.WATER, true);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void customFluidTagAppliesCurrent(GameTestHelper helper) {
+		Entity entity = spawnInFlowingFluid(helper, ContentRegistryTest.TEST_FLUID_BLOCK);
+		assertFluidCurrent(helper, entity, ContentRegistryTest.TEST_FLUID_KEY, true);
+
+		// The tick must collect the Fabric push even though NeoForge's polyfilled type disables native push.
+		entity.setDeltaMovement(Vec3.ZERO);
+		entity.baseTick();
+		Direction upstream = helper.getAbsoluteDirection(Direction.EAST);
+		Vec3 expected = new Vec3(upstream.getStepX() * 0.02f, 0, upstream.getStepZ() * 0.02f);
+		helper.assertTrue(entity.getDeltaMovement().distanceToSqr(expected) < 1e-12,
+				"Unexpected Fabric push from the entity tick: " + entity.getDeltaMovement());
+
+		var interaction = entity.getFluidInteraction();
+		helper.assertTrue(interaction.update(entity, true), "The entity must still touch the flowing fluid");
+		entity.setDeltaMovement(Vec3.ZERO);
+		interaction.applyCurrentTo(ContentRegistryTest.TEST_FLUID_KEY, entity, 0.1);
+		helper.assertValueEqual(entity.getDeltaMovement(), Vec3.ZERO, "No current after an update ignoring currents");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void customFluidTagDoesNotApplyNonMemberCurrent(GameTestHelper helper) {
+		Entity entity = spawnInFlowingFluid(helper, (LiquidBlock) Blocks.WATER);
+		helper.assertTrue(Blocks.WATER.defaultBlockState().getFluidState().is(STILL_WATER_CURRENT),
+				"The fixture tag must contain the water source only");
+		assertFluidCurrent(helper, entity, FluidTags.WATER, true);
+		assertFluidCurrent(helper, entity, STILL_WATER_CURRENT, false);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void customFluidTagOnlyUsesMemberCurrentInMixedContact(GameTestHelper helper) {
+		BlockPos source = new BlockPos(3, 1, 3);
+		BlockState flowingWater = Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 1);
+
+		for (int dx = -1; dx <= 1; dx++) {
+			helper.setBlock(source.offset(dx, 0, -1), Blocks.STONE);
+			helper.setBlock(source.offset(dx, 0, 1), Blocks.STONE);
+		}
+
+		helper.setBlock(source.west(2), Blocks.STONE);
+		helper.setBlock(source.east(2), Blocks.STONE);
+		helper.setBlock(source, Blocks.WATER);
+		helper.setBlock(source.west(), flowingWater);
+		helper.setBlock(source.east(), flowingWater);
+
+		// Center the armor stand on the west face so it touches the still source and just the west flow.
+		Entity entity = helper.spawn(EntityTypes.ARMOR_STAND, Vec3.atBottomCenterOf(source).add(-0.5, 0, 0));
+		var interaction = entity.getFluidInteraction();
+		helper.assertTrue(interaction.update(entity, false), "The entity must touch the water");
+		assertFluidCurrent(helper, entity, FluidTags.WATER, true);
+		helper.assertTrue(interaction.isInFluid(STILL_WATER_CURRENT), "The entity must touch the tagged source");
+		entity.setDeltaMovement(Vec3.ZERO);
+		interaction.applyCurrentTo(STILL_WATER_CURRENT, entity, 0.1);
+		helper.assertValueEqual(entity.getDeltaMovement(), Vec3.ZERO, "Current from the stationary source");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void customFluidTagSharesRunningDepthAcrossTypes(GameTestHelper helper) {
+		BlockPos west = new BlockPos(3, 1, 3);
+		BlockPos east = west.east();
+		helper.setBlock(west.west(), Blocks.WATER);
+		helper.setBlock(east.east(), ContentRegistryTest.TEST_FLUID_BLOCK);
+		Entity entity = helper.spawn(EntityTypes.ARMOR_STAND, Vec3.atBottomCenterOf(west).add(0.5, 0, 0));
+		var interaction = entity.getFluidInteraction();
+		Direction downstream = helper.getAbsoluteDirection(Direction.EAST);
+		boolean waterFirst = downstream.getStepX() + downstream.getStepZ() > 0;
+		double scale = 0.1;
+		Vec3 waterImpulse = new Vec3(downstream.getStepX() * scale, 0, downstream.getStepZ() * scale);
+
+		for (boolean shallowFirst : new boolean[] {false, true}) {
+			boolean waterIsDeep = waterFirst != shallowFirst;
+			helper.setBlock(west, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, waterIsDeep ? 2 : 6));
+			helper.setBlock(east, ContentRegistryTest.TEST_FLUID_BLOCK.defaultBlockState().setValue(LiquidBlock.LEVEL, waterIsDeep ? 6 : 2));
+			helper.assertTrue(interaction.update(entity, false), "The entity must touch both flowing fluids");
+
+			assertFluidCurrent(helper, entity, ContentRegistryTest.TEST_FLUID_KEY, true);
+			entity.setDeltaMovement(Vec3.ZERO);
+			interaction.applyCurrentTo(FluidTags.WATER, entity, scale);
+			helper.assertTrue(entity.getDeltaMovement().distanceToSqr(waterImpulse) < 1e-12,
+					"Native water current must be independent of the tag: " + entity.getDeltaMovement());
+
+			entity.setDeltaMovement(Vec3.ZERO);
+			interaction.applyCurrentTo(OPPOSING_CURRENTS, entity, scale);
+			// A deep first sample gives both flows full weight. A shallow first sample stays shallow.
+			Vec3 expected = shallowFirst ? waterImpulse.scale(waterIsDeep ? 1 : -1) : Vec3.ZERO;
+			helper.assertTrue(entity.getDeltaMovement().distanceToSqr(expected) < 1e-12,
+					"Unexpected tag current with shallow flow first=" + shallowFirst + ": " + entity.getDeltaMovement());
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void customFluidTagCurrentFollowsReload(GameTestHelper helper) {
+		Entity entity = spawnInFlowingFluid(helper, ContentRegistryTest.TEST_FLUID_BLOCK);
+		BlockPos submerged = new BlockPos(5, 1, 5);
+		helper.setBlock(submerged, ContentRegistryTest.RELOAD_FLUID_BLOCK);
+		helper.setBlock(submerged.above(), ContentRegistryTest.RELOAD_FLUID_BLOCK);
+		Mannequin swimmer = helper.spawn(EntityTypes.MANNEQUIN, submerged);
+		var server = helper.getLevel().getServer();
+		var repository = server.getPackRepository();
+		// Test discovery runs before the initializer can register its blocks and items.
+		TagKey<Fluid> reloadedCurrent = TagKey.create(Registries.FLUID, ContentRegistryTest.FLUID_RELOAD_PACK);
+		String packId = ContentRegistryTest.FLUID_RELOAD_PACK.toString();
+		List<String> originalPacks = List.copyOf(repository.getSelectedIds());
+		helper.assertTrue(repository.getPack(packId) != null, "The fluid reload test pack is missing");
+
+		boolean initiallyEnabled = originalPacks.contains(packId);
+		assertFluidCurrent(helper, entity, reloadedCurrent, initiallyEnabled);
+		assertNativeFluidBehavior(helper, swimmer, initiallyEnabled);
+		List<String> testPacks = new ArrayList<>(originalPacks);
+
+		if (initiallyEnabled) {
+			testPacks.remove(packId);
+		} else {
+			testPacks.add(packId);
+		}
+
+		try {
+			server.reloadResources(testPacks).join();
+			assertFluidCurrent(helper, entity, reloadedCurrent, !initiallyEnabled);
+			assertNativeFluidBehavior(helper, swimmer, !initiallyEnabled);
+		} finally {
+			server.reloadResources(originalPacks).join();
+		}
+
+		assertFluidCurrent(helper, entity, reloadedCurrent, initiallyEnabled);
+		assertNativeFluidBehavior(helper, swimmer, initiallyEnabled);
+		helper.succeed();
+	}
+
+	private static void assertNativeFluidBehavior(GameTestHelper helper, Mannequin swimmer, boolean present) {
+		swimmer.setAirSupply(100);
+		swimmer.baseTick();
+		helper.assertTrue(swimmer.getFluidInteraction().isEyeInFluid(ContentRegistryTest.RELOAD_FLUID.getFluidType()),
+				"The swimmer must remain submerged after reload");
+		helper.assertValueEqual(swimmer.getAirSupply(), present ? 99 : 100, "Air consumed by native drowning");
+
+		swimmer.setDeltaMovement(Vec3.ZERO);
+		swimmer.travel(Vec3.ZERO);
+		helper.assertTrue(present ? swimmer.getDeltaMovement().y > 0 : swimmer.getDeltaMovement().equals(Vec3.ZERO),
+				"Unexpected native fluid travel with the behavior present=" + present + ": " + swimmer.getDeltaMovement());
+	}
+
+	private static Entity spawnInFlowingFluid(GameTestHelper helper, LiquidBlock block) {
+		BlockPos pos = new BlockPos(3, 1, 3);
+		helper.setBlock(pos.east(), block);
+		helper.setBlock(pos, block.defaultBlockState().setValue(LiquidBlock.LEVEL, 1));
+
+		Entity entity = helper.spawn(EntityTypes.ARMOR_STAND, pos);
+		helper.assertTrue(entity.getFluidInteraction().update(entity, false), "The entity must touch the flowing fluid");
+		return entity;
+	}
+
+	private static void assertFluidCurrent(GameTestHelper helper, Entity entity, TagKey<Fluid> tag, boolean present) {
+		var interaction = entity.getFluidInteraction();
+		helper.assertValueEqual(interaction.isInFluid(tag), present, "fluid tag contact");
+		entity.setDeltaMovement(Vec3.ZERO);
+		double scale = 0.1;
+		interaction.applyCurrentTo(tag, entity, scale);
+		Direction downstream = helper.getAbsoluteDirection(Direction.WEST);
+		Vec3 expected = present ? new Vec3(downstream.getStepX() * scale, 0, downstream.getStepZ() * scale) : Vec3.ZERO;
+		helper.assertTrue(entity.getDeltaMovement().distanceToSqr(expected) < 1e-12,
+				"Unexpected current for " + tag.location() + ": " + entity.getDeltaMovement());
 	}
 
 	private void setupFluidTestBoxAndEntities(GameTestHelper helper, Block block, boolean jump) {

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.mixin.content.registry.fluid;
 
 import java.util.HashSet;
@@ -29,7 +30,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
@@ -39,7 +39,7 @@ import net.minecraft.world.level.material.Fluid;
 
 import net.fabricmc.fabric.api.registry.fluid.EntityFluidExtension;
 import net.fabricmc.fabric.api.registry.fluid.FluidBehavior;
-import net.fabricmc.fabric.impl.content.registry.ContentRegistriesImpl;
+import net.fabricmc.fabric.impl.content.registry.ContentRegistriesImpl.FabricPushPredicate;
 import net.fabricmc.fabric.impl.content.registry.fluid.EntityFluidInteractionRegistryImpl;
 import net.fabricmc.fabric.impl.content.registry.fluid.InternalEntityFluidExtension;
 
@@ -64,16 +64,9 @@ public abstract class EntityMixin implements EntityFluidExtension, InternalEntit
 	@Unique
 	private final Set<TagKey<Fluid>> wasTouchingCustomFluid = new HashSet<>();
 
-	@ModifyArg(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/EntityFluidInteraction;<init>(Ljava/util/Set;)V"))
-	private Set<TagKey<Fluid>> addCustomTags(Set<TagKey<Fluid>> fluids) {
-		var result = new HashSet<>(fluids);
-		result.addAll(EntityFluidInteractionRegistryImpl.getTrackedFluids());
-		return result;
-	}
-
 	@WrapOperation(method = "updateFluidInteraction", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/EntityFluidInteraction;update(Lnet/minecraft/world/entity/Entity;Ljava/util/function/Predicate;)Z"))
 	private boolean applyCustomFluidCurrent(EntityFluidInteraction interaction, Entity entity, Predicate<FluidType> typePushPredicate, Operation<Boolean> original) {
-		return original.call(interaction, entity, typePushPredicate.or(type -> this.isPushedByFluid() && ContentRegistriesImpl.isCustomFluidType(type)));
+		return original.call(interaction, entity, new FabricPushPredicate(typePushPredicate));
 	}
 
 	@ModifyReturnValue(method = "isInLiquid", at = @At("RETURN"))
@@ -86,7 +79,7 @@ public abstract class EntityMixin implements EntityFluidExtension, InternalEntit
 		final boolean isPushedByFluid = this.isPushedByFluid();
 
 		for (TagKey<Fluid> tagKey : EntityFluidInteractionRegistryImpl.getTrackedFluids()) {
-			boolean inFluid = ContentRegistriesImpl.isInFluid(this.fluidInteraction, tagKey);
+			boolean inFluid = this.fluidInteraction.isInFluid(tagKey);
 			boolean wasInFluid = this.wasTouchingCustomFluid.contains(tagKey);
 
 			if (inFluid) {

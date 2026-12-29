@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.test.content.registry;
 
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
@@ -50,6 +51,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.loot.providers.number.floats.ContextFloatProviders;
 import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
@@ -64,6 +66,9 @@ import net.fabricmc.fabric.api.registry.VibrationFrequencyRegistry;
 import net.fabricmc.fabric.api.registry.VillagerInteractionRegistries;
 import net.fabricmc.fabric.api.registry.fluid.EntityFluidInteractionRegistry;
 import net.fabricmc.fabric.api.registry.fluid.FluidBehavior;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
 
 public final class ContentRegistryTest implements ModInitializer {
 	public static final String MOD_ID = "fabric-content-registries-v0-testmod";
@@ -90,6 +95,32 @@ public final class ContentRegistryTest implements ModInitializer {
 	});
 
 	public static final TagKey<Fluid> TEST_FLUID_KEY = TagKey.create(Registries.FLUID, id("test_fluid"));
+	static final Identifier FLUID_RELOAD_PACK = id("reloaded_current");
+	static final Fluid RELOAD_FLUID = Registry.register(BuiltInRegistries.FLUID, id("reload_fluid"), new TestFluid.Still() {
+		@Override
+		public Fluid getSource() {
+			return this;
+		}
+
+		@Override
+		public boolean isSame(Fluid fluid) {
+			return fluid == this;
+		}
+
+		@Override
+		public BlockState createLegacyBlock(FluidState state) {
+			return RELOAD_FLUID_BLOCK.defaultBlockState();
+		}
+	});
+
+	// A fixed column keeps the entity submerged independent of fluid ticks during reload.
+	static final Block RELOAD_FLUID_BLOCK = Registry.register(BuiltInRegistries.BLOCK, id("reload_fluid"),
+			new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.WATER).setId(ResourceKey.create(Registries.BLOCK, id("reload_fluid")))) {
+				@Override
+				protected FluidState getFluidState(BlockState state) {
+					return RELOAD_FLUID.defaultFluidState();
+				}
+			});
 
 	public static final FlowingFluid WATER_LIKE_FLUID = Registry.register(BuiltInRegistries.FLUID, id("water_like_fluid"), new WaterLikeFluid.Still());
 	public static final FlowingFluid WATER_LIKE_FLUID_FLOWING = Registry.register(BuiltInRegistries.FLUID, id("water_like_fluid_flowing"), new WaterLikeFluid.Flowing());
@@ -189,6 +220,9 @@ public final class ContentRegistryTest implements ModInitializer {
 		FluidVariantAttributes.register(TEST_FLUID_FLOWING, FluidVariantAttributes.DEFAULT_HANDLER);
 		FluidVariantAttributes.register(WATER_LIKE_FLUID, FluidVariantAttributes.DEFAULT_HANDLER);
 		FluidVariantAttributes.register(WATER_LIKE_FLUID_FLOWING, FluidVariantAttributes.DEFAULT_HANDLER);
+		FluidVariantAttributes.register(RELOAD_FLUID, FluidVariantAttributes.DEFAULT_HANDLER);
+		// This unplaced fluid deliberately has neither a NeoForge type nor an attribute handler.
+		Registry.register(BuiltInRegistries.FLUID, id("unresolved_fluid"), new TestFluid.Still());
 
 		EntityFluidInteractionRegistry.register(TEST_FLUID_KEY, FluidBehavior.simple()
 				.allowBoats(true).allowMovingDown(true).allowSwimming(false).enableDrowning(false)
@@ -196,6 +230,14 @@ public final class ContentRegistryTest implements ModInitializer {
 				.movementSpeed(0.02f).movementSlowdown(0.8f, 0.6f).fallDistanceModifier(0.8f).build());
 
 		EntityFluidInteractionRegistry.register(WATER_LIKE_FLUID_KEY, FluidBehavior.WATER_LIKE);
+		EntityFluidInteractionRegistry.register(TagKey.create(Registries.FLUID, id("reloaded_behavior")),
+				FluidBehavior.simple().enableDrowning(true).gravityMultiplier(-0.25f).build());
+
+		var container = FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow();
+
+		if (!ResourceLoader.registerBuiltinPack(FLUID_RELOAD_PACK, container, PackActivationType.NORMAL)) {
+			throw new IllegalStateException("Could not register fluid reload test pack: " + FLUID_RELOAD_PACK);
+		}
 	}
 
 	public static class TestEventBlock extends Block {

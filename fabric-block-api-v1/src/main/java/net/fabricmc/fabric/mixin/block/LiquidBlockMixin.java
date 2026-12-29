@@ -14,42 +14,28 @@
  * limitations under the License.
  */
 
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 package net.fabricmc.fabric.mixin.block;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.block.state.BlockState;
 
 import net.fabricmc.fabric.api.block.v1.FluidFlowEvents;
 
 @Mixin(LiquidBlock.class)
-public abstract class LiquidBlockMixin extends Block {
-	public LiquidBlockMixin(BlockBehaviour.Properties properties) {
-		super(properties);
-	}
-
-	@Inject(method = "shouldSpreadLiquid", at = @At("HEAD"), cancellable = true)
-	private void shouldSpreadLiquid(Level level, BlockPos pos, BlockState state, CallbackInfoReturnable<Boolean> cir) {
-		if (!FluidFlowEvents.ALLOW.invoker().allowFlow(level.getFluidState(pos), level, pos)) {
-			cir.setReturnValue(false);
-		}
-	}
-
-	@WrapOperation(method = "neighborChanged", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/fluids/FluidInteractionRegistry;canInteract(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z"))
-	private boolean canInteract(Level level, BlockPos pos, Operation<Boolean> original) {
-		if (!FluidFlowEvents.ALLOW.invoker().allowFlow(level.getFluidState(pos), level, pos)) {
-			return true;
-		}
-		return original.call(level, pos);
-	}
+public abstract class LiquidBlockMixin {
+    @WrapOperation(method = {"onPlace", "neighborChanged"}, at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/fluids/FluidInteractionRegistry;canInteract("
+                    + "Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z"))
+    private boolean canInteract(Level level, BlockPos pos, Operation<Boolean> original) {
+        // NeoForge skips scheduling the fluid tick when canInteract returns true.
+        return !FluidFlowEvents.ALLOW.invoker().allowFlow(level.getFluidState(pos), level, pos)
+                || original.call(level, pos);
+    }
 }
