@@ -1,4 +1,4 @@
-// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
+// Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-30.
 package org.sinytra.ffapi.task
 
 import com.google.gson.JsonParser
@@ -39,6 +39,7 @@ abstract class GenerateModMetadataTask : DefaultTask() {
 
         val mods: List<Mod>,
         val dependencies: Map<String, List<ModDependency>>,
+        val features: Map<String, Map<String, String>>?,
         val mixins: List<Mixin>?,
         val modproperties: Map<String, Map<String, Any>>?
     )
@@ -120,6 +121,14 @@ abstract class GenerateModMetadataTask : DefaultTask() {
             }
 
             val allDependencies: List<ModDependency> = baseDependencies + modDependencies
+            // Only the aggregate bundles a Loader. Check the active implementation even if Launchpad supplies it.
+            val features = if (originalModid == "fabric-api") {
+                val requirement = json.getAsJsonObject("depends").get("fabricloader").asString
+                val minimum = requireNotNull(Regex(""">=(\d+\.\d+\.\d+)""").matchEntire(requirement)) {
+                    "Expected a Fabric Loader minimum version, got $requirement"
+                }.groupValues[1]
+                mapOf(normalModid to mapOf("fabricLoader" to "[$minimum,)"))
+            } else null
             val displayTest = when (json.get("environment")?.asString) {
                 "client" -> "IGNORE_ALL_VERSION"
                 "server" -> "IGNORE_SERVER_VERSION"
@@ -181,6 +190,7 @@ abstract class GenerateModMetadataTask : DefaultTask() {
 
                 mods,
                 dependencies = mapOf(normalModid to allDependencies),
+                features,
                 mixins,
                 modproperties.takeIf { it.isNotEmpty() }?.let { mapOf(normalModid to it) }
             )

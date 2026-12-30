@@ -86,6 +86,11 @@ tasks.check {
             check("[26.3.0.119,)" in metadata && "[26.3]" in metadata) {
                 "The NeoForge metadata does not declare the supported platform."
             }
+            val features = metadata.substringAfter("[features.fabric_api]", "").lineSequence()
+                .takeWhile { !it.trimStart().startsWith("[") }
+            check(features.any { it.trim() == "fabricLoader = \"[0.20.1,)\"" }) {
+                "The gameplay jar does not enforce Fabric Loader 0.20.1 when Launchpad supplies the Loader."
+            }
             val jarJarEntry = checkNotNull(jar.getJarEntry("META-INF/jarjar/metadata.json"))
             val jarJarMetadata = jar.getInputStream(jarJarEntry).bufferedReader().use { JsonSlurper().parse(it) } as Map<*, *>
             val bundledLoaders = (jarJarMetadata["jars"] as List<*>).map { it as Map<*, *> }.filter {
