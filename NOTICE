@@ -2,7 +2,7 @@ Forgified Fabric API
 Based on FabricMC Fabric API and Sinytra Forgified Fabric API, including the 26.3 port by zoom-packers.
 Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
 Updated for the Fabric Loader 0.20.1 backport by BlueFunny and OpenAI Codex on 2026-12-30.
-Source: https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/26.3
+Source: https://github.com/XiaoNetwork-Astral/ForgifiedFabricAPI/tree/neoforge/26.3
 
 The following upstream JSON resources were modified for this port. Their notices are listed here because JSON does not support comments:
   src/main/resources/fabric.mod.json

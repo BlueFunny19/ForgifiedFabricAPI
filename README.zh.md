@@ -5,11 +5,11 @@
 > [!WARNING]
 > 本 Fork 新增和修改的代码几乎全部由 OpenAI Codex 编写。维护者只提供思路、设计需求并以工程化方式使用 AI，无法完整审查所有代码。介意者请勿使用。
 
-Forgified Fabric API（FFAPI）将 Fabric API 的功能移植到 **Minecraft 26.3 的 NeoForge**。要加载 Fabric 模组，还需安装 [Connector](https://github.com/BlueFunny19/Connector/tree/neoforge/26.3)。
+Forgified Fabric API（FFAPI）将 Fabric API 的功能移植到 **Minecraft 26.3 的 NeoForge**。要加载 Fabric 模组，还需安装 [Connector](https://github.com/XiaoNetwork-Astral/Connector/tree/neoforge/26.3)。
 
 ## 安装
 
-使用 Java 25 和 Minecraft 26.3 对应的 NeoForge 26.3.0.119。从[本分支成功的构建](https://github.com/BlueFunny19/ForgifiedFabricAPI/actions/workflows/build.yml?query=branch%3Aneoforge%2F26.3)下载 **Forgified Fabric API**，把压缩包中的 `forgified-fabric-api-0.163.0+26.3+5.0.0-bf.2.jar` 放入 `mods`。
+使用 Java 25 和 Minecraft 26.3 对应的 NeoForge 26.3.0.119。从[本分支成功的构建](https://github.com/XiaoNetwork-Astral/ForgifiedFabricAPI/actions/workflows/build.yml?query=branch%3Aneoforge%2F26.3)下载 **Forgified Fabric API**，把压缩包中的 `forgified-fabric-api-0.163.0+26.3+5.0.0-bf.2.jar` 放入 `mods`。
 
 完整包已内置 API 模块和 Forgified Fabric Loader `2.5.91-bf.1+0.20.1+26.3`，后者是 Fabric Loader 0.20.1 的移植版本。不要另装 Fabric API、Fabric Loader、第二份 FFAPI 或已内置的单独模块。
 
@@ -19,7 +19,7 @@ Forgified Fabric API（FFAPI）将 Fabric API 的功能移植到 **Minecraft 26.
 
 ## 开发
 
-使用 JDK 25，将 Git 加入 `PATH`，并完整检出本分支及其提交历史。支持 Git 工作树。在 FFAPI 旁边检出 [Forgified Fabric Loader 的 `neoforge/26.3` 分支](https://github.com/BlueFunny19/ForgifiedFabricLoader/tree/neoforge/26.3)。构建 FFAPI 之前，先将 Loader 发布到新的隔离 Maven 仓库。所有命令均使用同一个仓库绝对路径。Windows 下将 `./gradlew` 换成 `gradlew.bat`。
+使用 JDK 25，将 Git 加入 `PATH`，并完整检出本分支及其提交历史。支持 Git 工作树。在 FFAPI 旁边检出 [Forgified Fabric Loader 的 `neoforge/26.3` 分支](https://github.com/XiaoNetwork-Astral/ForgifiedFabricLoader/tree/neoforge/26.3)。构建 FFAPI 之前，先将 Loader 发布到新的隔离 Maven 仓库。所有命令均使用同一个仓库绝对路径。Windows 下将 `./gradlew` 换成 `gradlew.bat`。
 
 在 Loader 检出目录运行：
 

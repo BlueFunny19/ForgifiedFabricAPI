@@ -149,7 +149,7 @@ abstract class GenerateModMetadataTask : DefaultTask() {
                     iconFile = json.get("icon")?.asString,
                     authors = (listOf("Sinytra") + (json.getAsJsonArray("authors")?.map { it.asString } ?: emptyList())).joinToString(separator = ", "),
                     description = json.get("description")?.asString,
-                    displayURL = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/26.3"
+                    displayURL = "https://github.com/XiaoNetwork-Astral/ForgifiedFabricAPI/tree/neoforge/26.3"
                 )
             )
             val mixins = json.getAsJsonArray("mixins")?.map {
@@ -186,7 +186,7 @@ abstract class GenerateModMetadataTask : DefaultTask() {
                 loaderVersion = "*",
                 license = json.get("license")?.asString ?: "All Rights Reserved",
                 displayTest,
-                issueTrackerURL = "https://github.com/BlueFunny19/ForgifiedFabricAPI/tree/neoforge/26.3#troubleshooting",
+                issueTrackerURL = "https://github.com/XiaoNetwork-Astral/ForgifiedFabricAPI/tree/neoforge/26.3#troubleshooting",
 
                 mods,
                 dependencies = mapOf(normalModid to allDependencies),

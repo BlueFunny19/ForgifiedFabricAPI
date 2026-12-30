@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    if: github.repository == 'BlueFunny19/ForgifiedFabricAPI'
+    if: github.repository == 'XiaoNetwork-Astral/ForgifiedFabricAPI'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -24,8 +24,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          repository: BlueFunny19/ForgifiedFabricLoader
-          ref: 6a8a271c030536f41b8c4f5aa1cb6b01733c8e24
+          repository: XiaoNetwork-Astral/ForgifiedFabricLoader
+          ref: 20064d69569a28ec4262625914cf0b8a393c8816
           path: loader
           fetch-depth: 0
           persist-credentials: false

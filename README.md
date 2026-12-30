@@ -6,11 +6,11 @@ English | [中文](README.zh.md)
 > [!WARNING]
 > OpenAI Codex wrote almost all code added or changed in this fork. The maintainer provides ideas, designs requirements and manages the AI-assisted engineering process, but cannot review all of the code. If you are uncomfortable with this, do not use this fork.
 
-Forgified Fabric API (FFAPI) brings Fabric API hooks to **NeoForge for Minecraft 26.3**. It does not load Fabric mods on its own. For that, install [Connector](https://github.com/BlueFunny19/Connector/tree/neoforge/26.3) too.
+Forgified Fabric API (FFAPI) brings Fabric API hooks to **NeoForge for Minecraft 26.3**. It does not load Fabric mods on its own. For that, install [Connector](https://github.com/XiaoNetwork-Astral/Connector/tree/neoforge/26.3) too.
 
 ## Installation
 
-Use Java 25 and NeoForge 26.3.0.119 for Minecraft 26.3. Download **Forgified Fabric API** from a [successful build of this branch](https://github.com/BlueFunny19/ForgifiedFabricAPI/actions/workflows/build.yml?query=branch%3Aneoforge%2F26.3). Extract `forgified-fabric-api-0.163.0+26.3+5.0.0-bf.2.jar` into `mods`.
+Use Java 25 and NeoForge 26.3.0.119 for Minecraft 26.3. Download **Forgified Fabric API** from a [successful build of this branch](https://github.com/XiaoNetwork-Astral/ForgifiedFabricAPI/actions/workflows/build.yml?query=branch%3Aneoforge%2F26.3). Extract `forgified-fabric-api-0.163.0+26.3+5.0.0-bf.2.jar` into `mods`.
 
 The complete jar includes the API modules and Forgified Fabric Loader `2.5.91-bf.1+0.20.1+26.3`, the Fabric Loader 0.20.1 backport. Do not install Fabric API, Fabric Loader, a second FFAPI distribution or separate copies of the bundled modules.
 
@@ -20,7 +20,7 @@ Check `logs/latest.log` for missing dependencies or duplicate modules. This fork
 
 ## Development
 
-Use JDK 25, Git on `PATH` and a full checkout of this branch, including its history. Git worktrees are supported. Check out the [`neoforge/26.3` branch of Forgified Fabric Loader](https://github.com/BlueFunny19/ForgifiedFabricLoader/tree/neoforge/26.3) alongside FFAPI. Publish the Loader to a fresh isolated Maven repository before building FFAPI. Use the same absolute repository path for every command. On Windows, replace `./gradlew` with `gradlew.bat`.
+Use JDK 25, Git on `PATH` and a full checkout of this branch, including its history. Git worktrees are supported. Check out the [`neoforge/26.3` branch of Forgified Fabric Loader](https://github.com/XiaoNetwork-Astral/ForgifiedFabricLoader/tree/neoforge/26.3) alongside FFAPI. Publish the Loader to a fresh isolated Maven repository before building FFAPI. Use the same absolute repository path for every command. On Windows, replace `./gradlew` with `gradlew.bat`.
 
 Run the following from the Loader checkout:
 
