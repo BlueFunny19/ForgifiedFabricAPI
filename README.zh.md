@@ -9,9 +9,9 @@ Forgified Fabric API（FFAPI）将 Fabric API 的功能移植到 **Minecraft 26.
 
 ## 安装
 
-使用 Java 25 和 Minecraft 26.3 对应的 NeoForge 26.3.0.119。从[本分支成功的构建](https://github.com/BlueFunny19/ForgifiedFabricAPI/actions/workflows/build.yml?query=branch%3Aneoforge%2F26.3)下载 **Forgified Fabric API**，把压缩包中的 `forgified-fabric-api-0.163.0+26.3+5.0.0-bf.1.jar` 放入 `mods`。
+使用 Java 25 和 Minecraft 26.3 对应的 NeoForge 26.3.0.119。从[本分支成功的构建](https://github.com/BlueFunny19/ForgifiedFabricAPI/actions/workflows/build.yml?query=branch%3Aneoforge%2F26.3)下载 **Forgified Fabric API**，把压缩包中的 `forgified-fabric-api-0.163.0+26.3+5.0.0-bf.2.jar` 放入 `mods`。
 
-完整包已内置 API 模块和兼容的 Forgified Fabric Loader。不要另装 Fabric API、Fabric Loader、第二份 FFAPI 或已内置的单独模块。
+完整包已内置 API 模块和 Forgified Fabric Loader `2.5.91-bf.1+0.20.1+26.3`，后者是 Fabric Loader 0.20.1 的移植版本。不要另装 Fabric API、Fabric Loader、第二份 FFAPI 或已内置的单独模块。
 
 ## 排查问题
 
@@ -19,11 +19,20 @@ Forgified Fabric API（FFAPI）将 Fabric API 的功能移植到 **Minecraft 26.
 
 ## 开发
 
-使用 JDK 25，将 Git 加入 `PATH`，并完整检出本分支及其提交历史。支持 Git 工作树。Windows 下将 `./gradlew` 换成 `gradlew.bat`。
+使用 JDK 25，将 Git 加入 `PATH`，并完整检出本分支及其提交历史。支持 Git 工作树。在 FFAPI 旁边检出 [Forgified Fabric Loader 的 `neoforge/26.3` 分支](https://github.com/BlueFunny19/ForgifiedFabricLoader/tree/neoforge/26.3)。构建 FFAPI 之前，先将 Loader 发布到新的隔离 Maven 仓库。所有命令均使用同一个仓库绝对路径。Windows 下将 `./gradlew` 换成 `gradlew.bat`。
+
+在 Loader 检出目录运行：
 
 ```sh
-./gradlew build publishToMavenLocal -Dmaven.repo.local=/absolute/path/to/ffapi-maven
-./gradlew :runGametestServer
+./gradlew build publishToMavenLocal --stacktrace -Dmaven.repo.local=/absolute/path/to/ffapi-maven
+```
+
+然后在 FFAPI 检出目录运行：
+
+```sh
+./gradlew build publishToMavenLocal --stacktrace -Dmaven.repo.local=/absolute/path/to/ffapi-maven
+./gradlew -p src/test/consumer check --stacktrace -Dmaven.repo.local=/absolute/path/to/ffapi-maven
+./gradlew :runGametestServer --stacktrace -Dmaven.repo.local=/absolute/path/to/ffapi-maven
 ```
 
 游戏使用 `build/libs` 下的主包。若需在另一个 NeoForge Gradle 项目中使用此 API，请使用上述隔离 Maven 仓库，或解压 CI 的 **Maven Local** 产物。在使用方的构建命令中传入 `-Dmaven.repo.local=/absolute/path/to/ffapi-maven`，指向该仓库的根目录。
@@ -32,7 +41,10 @@ Forgified Fabric API（FFAPI）将 Fabric API 的功能移植到 **Minecraft 26.
 repositories {
     exclusiveContent {
         forRepository { mavenLocal() }
-        filter { includeGroup("org.sinytra.forgified-fabric-api") }
+        filter {
+            includeGroup("org.sinytra.forgified-fabric-api")
+            includeModule("org.sinytra", "forgified-fabric-loader")
+        }
     }
     mavenCentral()
     maven("https://maven.su5ed.dev/releases")
@@ -40,7 +52,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.sinytra.forgified-fabric-api:forgified-fabric-api:0.163.0+26.3+5.0.0-bf.1")
+    implementation("org.sinytra.forgified-fabric-api:forgified-fabric-api:0.163.0+26.3+5.0.0-bf.2")
 }
 ```
 

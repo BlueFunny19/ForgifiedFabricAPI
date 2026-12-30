@@ -22,18 +22,28 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: BlueFunny19/ForgifiedFabricLoader
+          ref: 4bebefac25d98d2c225c503302b2c8009bcae504
+          path: loader
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520 # v5.4.0
         with:
           distribution: zulu
           java-version: '25'
       - uses: gradle/actions/wrapper-validation@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
       - uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
-      - name: Build and stage local Maven artifacts
+      - name: Build and stage Forgified Fabric Loader
+        working-directory: loader
+        run: ./gradlew build publishToMavenLocal --stacktrace -Dmaven.repo.local="$RUNNER_TEMP/maven"
+      - name: Build and stage Forgified Fabric API
         run: ./gradlew build publishToMavenLocal --stacktrace -Dmaven.repo.local="$RUNNER_TEMP/maven"
       - name: Check the published API, catalog, BOM and JAR metadata
         run: ./gradlew -p src/test/consumer check --stacktrace -Dmaven.repo.local="$RUNNER_TEMP/maven"
       - name: Run server GameTests
-        run: ./gradlew :runGametestServer --stacktrace
+        run: ./gradlew :runGametestServer --stacktrace -Dmaven.repo.local="$RUNNER_TEMP/maven"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: Forgified Fabric API

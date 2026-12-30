@@ -1,4 +1,6 @@
 // Modified for NeoForge 26.3 by BlueFunny and OpenAI Codex on 2026-12-29.
+import java.util.Properties
+
 plugins {
     java
     `java-base`
@@ -6,7 +8,15 @@ plugins {
     `kotlin-dsl`
 }
 
+val versionForgifiedFabricLoader = Properties().apply {
+    file("../ffapi.gradle.properties").inputStream().use(::load)
+}.getProperty("versionForgifiedFabricLoader")
+
 repositories {
+    exclusiveContent {
+        forRepository { mavenLocal() }
+        filter { includeModule("org.sinytra", "forgified-fabric-loader") }
+    }
     // The org.jetbrains.kotlin.jvm plugin requires a repository
     // where to download the Kotlin compiler dependencies from.
     mavenCentral()
@@ -32,7 +42,9 @@ repositories {
 dependencies {
     implementation("net.neoforged:moddev-gradle:2.0.148")
 
-    implementation("net.fabricmc:fabric-loader:0.15.10")
+    implementation("org.sinytra:forgified-fabric-loader:$versionForgifiedFabricLoader") {
+        version { strictly(versionForgifiedFabricLoader) }
+    }
     implementation("net.fabricmc:class-tweaker:0.3.0-beta.2")
 
     implementation("com.google.code.gson:gson:2.10.1")

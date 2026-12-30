@@ -88,6 +88,10 @@ allprojects {
     }
 
     repositories {
+        exclusiveContent {
+            forRepository { mavenLocal() }
+            filter { includeModule("org.sinytra", "forgified-fabric-loader") }
+        }
         mavenCentral()
         maven {
             name = "FabricMC"
@@ -133,7 +137,7 @@ allprojects {
 }
 
 dependencies {
-    // Include Forgified Fabric Loader
+    // Pin the bundled file, but allow Launchpad's early Loader to satisfy the Jar-in-Jar minimum.
     jarJar("org.sinytra:forgified-fabric-loader:$versionForgifiedFabricLoader") {
         version {
             strictly(versionForgifiedFabricLoader)

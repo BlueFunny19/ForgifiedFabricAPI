@@ -10,9 +10,9 @@ Forgified Fabric API (FFAPI) brings Fabric API hooks to **NeoForge for Minecraft
 
 ## Installation
 
-Use Java 25 and NeoForge 26.3.0.119 for Minecraft 26.3. Download **Forgified Fabric API** from a [successful build of this branch](https://github.com/BlueFunny19/ForgifiedFabricAPI/actions/workflows/build.yml?query=branch%3Aneoforge%2F26.3). Extract `forgified-fabric-api-0.163.0+26.3+5.0.0-bf.1.jar` into `mods`.
+Use Java 25 and NeoForge 26.3.0.119 for Minecraft 26.3. Download **Forgified Fabric API** from a [successful build of this branch](https://github.com/BlueFunny19/ForgifiedFabricAPI/actions/workflows/build.yml?query=branch%3Aneoforge%2F26.3). Extract `forgified-fabric-api-0.163.0+26.3+5.0.0-bf.2.jar` into `mods`.
 
-The complete jar includes the API modules and a compatible Forgified Fabric Loader. Do not install Fabric API, Fabric Loader, a second FFAPI distribution or separate copies of the bundled modules.
+The complete jar includes the API modules and Forgified Fabric Loader `2.5.91-bf.1+0.20.1+26.3`, the Fabric Loader 0.20.1 backport. Do not install Fabric API, Fabric Loader, a second FFAPI distribution or separate copies of the bundled modules.
 
 ## Troubleshooting
 
@@ -20,11 +20,20 @@ Check `logs/latest.log` for missing dependencies or duplicate modules. This fork
 
 ## Development
 
-Use JDK 25, Git on `PATH` and a full checkout of this branch, including its history. Git worktrees are supported. On Windows, replace `./gradlew` with `gradlew.bat`.
+Use JDK 25, Git on `PATH` and a full checkout of this branch, including its history. Git worktrees are supported. Check out the [`neoforge/26.3` branch of Forgified Fabric Loader](https://github.com/BlueFunny19/ForgifiedFabricLoader/tree/neoforge/26.3) alongside FFAPI. Publish the Loader to a fresh isolated Maven repository before building FFAPI. Use the same absolute repository path for every command. On Windows, replace `./gradlew` with `gradlew.bat`.
+
+Run the following from the Loader checkout:
 
 ```sh
-./gradlew build publishToMavenLocal -Dmaven.repo.local=/absolute/path/to/ffapi-maven
-./gradlew :runGametestServer
+./gradlew build publishToMavenLocal --stacktrace -Dmaven.repo.local=/absolute/path/to/ffapi-maven
+```
+
+Then run the following from the FFAPI checkout:
+
+```sh
+./gradlew build publishToMavenLocal --stacktrace -Dmaven.repo.local=/absolute/path/to/ffapi-maven
+./gradlew -p src/test/consumer check --stacktrace -Dmaven.repo.local=/absolute/path/to/ffapi-maven
+./gradlew :runGametestServer --stacktrace -Dmaven.repo.local=/absolute/path/to/ffapi-maven
 ```
 
 For gameplay, use the main jar in `build/libs`. To use the API in another NeoForge Gradle project, use the isolated Maven repository above or extract the CI **Maven Local** artifact. Pass `-Dmaven.repo.local=/absolute/path/to/ffapi-maven` to the consuming build, with the path set to that repository's root.
@@ -33,7 +42,10 @@ For gameplay, use the main jar in `build/libs`. To use the API in another NeoFor
 repositories {
     exclusiveContent {
         forRepository { mavenLocal() }
-        filter { includeGroup("org.sinytra.forgified-fabric-api") }
+        filter {
+            includeGroup("org.sinytra.forgified-fabric-api")
+            includeModule("org.sinytra", "forgified-fabric-loader")
+        }
     }
     mavenCentral()
     maven("https://maven.su5ed.dev/releases")
@@ -41,7 +53,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.sinytra.forgified-fabric-api:forgified-fabric-api:0.163.0+26.3+5.0.0-bf.1")
+    implementation("org.sinytra.forgified-fabric-api:forgified-fabric-api:0.163.0+26.3+5.0.0-bf.2")
 }
 ```
 
